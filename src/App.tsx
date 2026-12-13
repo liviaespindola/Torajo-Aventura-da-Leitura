@@ -25,6 +25,8 @@ import { ParentDashboard } from './components/ParentDashboard.tsx';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { PronunciationReview } from './components/PronunciationReview.tsx';
 import { RewardsAlbum } from './components/RewardsAlbum.tsx';
+import { Etapa1Session } from './components/Etapa1Session.tsx';
+import { GravarSons } from './components/GravarSons.tsx';
 import { SessionRunner, type SessionSummaryPayload } from './components/SessionRunner.tsx';
 import { SHOP_ITEMS, TORAJO_CAST, getCustomCharacterAssets } from './data/assets.ts';
 import { PATTERN_MODULES } from './data/curriculum.ts';
@@ -226,7 +228,11 @@ export function App() {
 
   const handleSessionAchieved = useCallback((summary: SessionSummaryPayload) => {
     setAppState((prev) => {
-      const nextUnlock = getNextPatternToUnlock(prev.unlockedPatterns, summary.patternId);
+      // Próxima fase só libera com domínio (acertos sem ajuda em dias diferentes).
+      const mastered = Boolean(prev.mastery[summary.patternId]?.mastered);
+      const nextUnlock = mastered
+        ? getNextPatternToUnlock(prev.unlockedPatterns, summary.patternId)
+        : null;
       const nextUnlockedPatterns = nextUnlock
         ? [...prev.unlockedPatterns, nextUnlock]
         : prev.unlockedPatterns;
@@ -331,24 +337,6 @@ export function App() {
               }`}
             >
               Aventura
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('album')}
-              className={`transition-colors hover:text-emerald-700 whitespace-nowrap shrink-0 ${
-                screen === 'album' ? 'font-black text-emerald-700 underline decoration-2 underline-offset-4' : ''
-              }`}
-            >
-              Conquistas
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('review')}
-              className={`transition-colors hover:text-emerald-700 whitespace-nowrap shrink-0 ${
-                screen === 'review' ? 'font-black text-emerald-700 underline decoration-2 underline-offset-4' : ''
-              }`}
-            >
-              Conferência
             </button>
             <button
               type="button"
@@ -475,7 +463,7 @@ export function App() {
                       className="flex min-h-[60px] flex-1 items-center justify-center gap-2.5 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-3.5 text-lg font-black text-white shadow-sm transition-all hover:bg-emerald-600 active:translate-y-0.5 active:border-b-2 whitespace-nowrap"
                     >
                       <Play className="h-6 w-6 fill-current" />
-                      CONTINUAR AVENTURA
+                      JOGAR
                     </button>
 
                     <button
@@ -491,78 +479,6 @@ export function App() {
               </div>
             </section>
 
-            {/* Companheiro dando boas-vindas */}
-            <CharacterCompanion
-              worldId={selectedWorld}
-              characterId={selectedWorld === 'universo-torajo' ? homeCompanionChar : currentGuide.id}
-              customAssets={customAssets}
-              message={homeCompanionMessage}
-            />
-
-            {/* Amigos da Aventura com ilustrações visuais */}
-            <TorajoCastShowcase
-              customAssets={customAssets}
-              activeCharacterId={homeCompanionChar}
-              onSelectCharacterSpeak={(char) => {
-                setHomeCompanionChar(char.id);
-                setHomeCompanionMessage(char.catchphrase);
-              }}
-            />
-
-            {/* Botões grandes estilo jogo para explorar */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <button
-                type="button"
-                onClick={() => setScreen('map')}
-                className="flex min-h-[92px] flex-col items-start justify-between rounded-3xl border-2 border-emerald-200 border-b-4 bg-white p-4 text-left transition-all hover:border-emerald-400 hover:bg-emerald-50/40 active:translate-y-0.5 active:border-b-2"
-              >
-                <Compass className="h-6 w-6 text-emerald-600" />
-                <div>
-                  <span className="block text-base font-black text-slate-900">Mapa de Fases</span>
-                  <span className="text-xs font-bold text-slate-500 tabular-nums">
-                    {unlockedSet.size}/{mvpModules.length} liberadas
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('album')}
-                className="flex min-h-[92px] flex-col items-start justify-between rounded-3xl border-2 border-amber-200 border-b-4 bg-white p-4 text-left transition-all hover:border-amber-400 hover:bg-amber-50/40 active:translate-y-0.5 active:border-b-2"
-              >
-                <Trophy className="h-6 w-6 text-amber-500" />
-                <div>
-                  <span className="block text-base font-black text-slate-900">Conquistas</span>
-                  <span className="text-xs font-bold text-slate-500 tabular-nums">
-                    {appState.stars} estrelas · {appState.coins} moedas
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('worlds')}
-                className="flex min-h-[92px] flex-col items-start justify-between rounded-3xl border-2 border-sky-200 border-b-4 bg-white p-4 text-left transition-all hover:border-sky-400 hover:bg-sky-50/40 active:translate-y-0.5 active:border-b-2"
-              >
-                <Globe className="h-6 w-6 text-sky-600" />
-                <div>
-                  <span className="block text-base font-black text-slate-900">Mundos</span>
-                  <span className="text-xs font-bold text-slate-500">4 cenários</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('profile')}
-                className="flex min-h-[92px] flex-col items-start justify-between rounded-3xl border-2 border-indigo-200 border-b-4 bg-white p-4 text-left transition-all hover:border-indigo-400 hover:bg-indigo-50/40 active:translate-y-0.5 active:border-b-2"
-              >
-                <Volume2 className="h-6 w-6 text-indigo-600" />
-                <div>
-                  <span className="block text-base font-black text-slate-900">Meu Perfil</span>
-                  <span className="text-xs font-bold text-slate-500">Nome e voz</span>
-                </div>
-              </button>
-            </div>
           </div>
         )}
 
@@ -779,7 +695,29 @@ export function App() {
           />
         )}
 
-        {screen === 'session' && (
+        {screen === 'session' &&
+          (forcedPatternId === 'VOGAIS' ||
+            forcedPatternId === 'MLV' ||
+            (!forcedPatternId &&
+              (appState.activePatternId === 'VOGAIS' || appState.activePatternId === 'MLV'))) && (
+            <Etapa1Session
+              key={sessionRunKey}
+              patternId={forcedPatternId ?? appState.activePatternId}
+              worldId={selectedWorld}
+              customAssets={customAssets}
+              onRecordAttempt={handleRecordAttempt}
+              onSessionAchieved={handleSessionAchieved}
+              onPauseExit={() => setScreen('home')}
+            />
+          )}
+
+        {screen === 'session' &&
+          !(
+            forcedPatternId === 'VOGAIS' ||
+            forcedPatternId === 'MLV' ||
+            (!forcedPatternId &&
+              (appState.activePatternId === 'VOGAIS' || appState.activePatternId === 'MLV'))
+          ) && (
           <SessionRunner
             key={sessionRunKey}
             appState={appState}
@@ -858,6 +796,19 @@ export function App() {
         )}
 
         {screen === 'parents' && (
+          <div className="space-y-5 p-4">
+            <GravarSons />
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => setScreen('profile')} className="min-h-[52px] rounded-2xl border-2 border-indigo-200 bg-indigo-50 px-5 text-sm font-extrabold text-indigo-900">
+                Perfil e áudio
+              </button>
+              <button type="button" onClick={() => setScreen('review')} className="min-h-[52px] rounded-2xl border-2 border-sky-200 bg-sky-50 px-5 text-sm font-extrabold text-sky-900">
+                Conferência de pronúncia
+              </button>
+              <button type="button" onClick={() => setScreen('album')} className="min-h-[52px] rounded-2xl border-2 border-amber-200 bg-amber-50 px-5 text-sm font-extrabold text-amber-900">
+                Conquistas e lojinha
+              </button>
+            </div>
           <ParentDashboard
             appState={appState}
             customAssets={customAssets}
@@ -876,13 +827,14 @@ export function App() {
             onSyncNow={handleSyncNow}
             onResetProgress={handleResetProgress}
           />
+          </div>
         )}
       </main>
 
       {/* Navegação inferior infantil simplificada + conferência + área dos pais */}
       {screen !== 'session' && (
         <nav className="fixed bottom-0 left-0 right-0 z-30 border-t-2 border-emerald-200/80 bg-white/95 backdrop-blur-md md:hidden">
-          <div className="mx-auto grid h-14 max-w-xl grid-cols-5">
+          <div className="mx-auto grid h-14 max-w-xl grid-cols-3">
             <button
               type="button"
               onClick={() => setScreen('home')}
@@ -902,26 +854,6 @@ export function App() {
             >
               <Compass className="h-5 w-5" />
               <span>Aventura</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('album')}
-              className={`flex min-h-[44px] flex-col items-center justify-center text-[11px] font-black ${
-                screen === 'album' ? 'text-amber-600' : 'text-slate-600'
-              }`}
-            >
-              <Trophy className="h-5 w-5" />
-              <span>Conquistas</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('review')}
-              className={`flex min-h-[44px] flex-col items-center justify-center text-[11px] font-black ${
-                screen === 'review' ? 'text-sky-600' : 'text-slate-600'
-              }`}
-            >
-              <AudioLines className="h-5 w-5" />
-              <span>Áudios</span>
             </button>
             <button
               type="button"
