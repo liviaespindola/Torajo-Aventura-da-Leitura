@@ -1,0 +1,118 @@
+import { auth, authFetch } from '../lib/firebase.ts';
+import type { AppState } from '../types/pedagogy.ts';
+import { createInitialMastery } from './adaptiveEngine.ts';
+
+const STORAGE_KEY = 'torajo_aventura_leitura_v1';
+
+export function getDefaultAppState(): AppState {
+  return {
+    profile: {
+      id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'local-child-1',
+      nickname: 'Pequena Leitora',
+      ageYears: 7,
+      favoriteWorld: 'universo-torajo',
+      avatarBadgeColor: '#16a34a',
+      assessmentCompleted: false,
+      audioVolume: 0.95,
+      audioRate: 0.85,
+    },
+    mastery: createInitialMastery(),
+    collectedWords: {},
+    unlockedMedals: [],
+    unlockedPatterns: ['NH'],
+    stars: 0,
+    coins: 30,
+    ownedShopItems: ['item-claquete'],
+    equippedShopItemId: 'item-claquete',
+    claimedMissions: [],
+    sessions: [],
+    activePatternId: 'NH',
+    lastSavedAt: new Date().toISOString(),
+  };
+}
+
+export function loadAppState(): AppState {
+  if (typeof window === 'undefined') return getDefaultAppState();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return getDefaultAppState();
+    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const defaults = getDefaultAppState();
+    return {
+      ...defaults,
+      ...parsed,
+      profile: {
+        ...defaults.profile,
+        ...(parsed.profile || {}),
+      },
+      mastery: {
+        ...createInitialMastery(),
+        ...(parsed.mastery || {}),
+      },
+      unlockedPatterns:
+        Array.isArray(parsed.unlockedPatterns) && parsed.unlockedPatterns.length > 0
+          ? parsed.unlockedPatterns
+          : ['NH'],
+      coins: typeof parsed.coins === 'number' ? parsed.coins : 30,
+      ownedShopItems:
+        Array.isArray(parsed.ownedShopItems) && parsed.ownedShopItems.length > 0
+          ? parsed.ownedShopItems
+          : ['item-claquete'],
+      equippedShopItemId: parsed.equippedShopItemId || 'item-claquete',
+      claimedMissions: Array.isArray(parsed.claimedMissions) ? parsed.claimedMissions : [],
+    };
+  } catch {
+    return getDefaultAppState();
+  }
+}
+
+export function saveAppState(state: AppState): AppState {
+  const updated: AppState = {
+    ...state,
+    lastSavedAt: new Date().toISOString(),
+  };
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function resetLocalAppState(): AppState {
+  const fresh = getDefaultAppState();
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  }
+  return fresh;
+}
+
+export async function fetchCloudState(): Promise<Partial<AppState> | null> {
+  if (!auth.currentUser) return null;
+  const response = await authFetch('/api/state');
+  if (!response.ok) {
+    throw new Error('Falha ao carregar progresso da nuvem');
+  }
+  const data = (await response.json()) as { state: Partial<AppState> | null };
+  return data.state;
+}
+
+export async function saveCloudState(state: AppState): Promise<{ savedAt: string } | null> {
+  if (!auth.currentUser) return null;
+  const response = await authFetch('/api/state', {
+    method: 'PUT',
+    body: JSON.stringify({ state }),
+  });
+  if (!response.ok) {
+    throw new Error('Falha ao salvar progresso na nuvem');
+  }
+  return (await response.json()) as { savedAt: string };
+}
+
+export async function resetCloudState(): Promise<void> {
+  if (!auth.currentUser) return;
+  const response = await authFetch('/api/state', {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    throw new Error('Falha ao limpar dados na nuvem');
+  }
+}

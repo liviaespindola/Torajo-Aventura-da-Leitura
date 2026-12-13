@@ -1,0 +1,6 @@
+{
+  "name": "Torajo – Aventura da Leitura",
+  "description": "Aplicativo infantil de alfabetização adaptativa com foco em decodificação, sílabas complexas e leitura autônoma.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
