@@ -179,6 +179,14 @@ export interface AppState {
   claimedMissions: string[];
   sessions: SessionRecord[];
   activePatternId: SyllablePatternId;
+  /** Redesenho mobile: estrelas gastáveis no Álbum (acessórios). */
+  albumStars?: number;
+  ownedAccessories?: string[];
+  equippedAccessoryId?: string | null;
+  /** Paradas concluídas por mundo (0–8). */
+  trailProgress?: Record<string, number>;
+  /** Migração moedas/medalhas/missões → álbum já aplicada. */
+  redesignMigrated?: boolean;
   lastSavedAt: string;
 }
 

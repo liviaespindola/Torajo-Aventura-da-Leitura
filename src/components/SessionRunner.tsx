@@ -48,6 +48,8 @@ export interface SessionSummaryPayload {
   wordsCompleted: string[];
   starsEarned: number;
   coinsEarned: number;
+  /** Fração de acertos sem ajuda (0–1); libera a próxima parada se ≥ 0,8. */
+  independentRatio?: number;
 }
 
 interface SessionRunnerProps {
@@ -260,6 +262,10 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
       wordsCompleted: completedWords,
       starsEarned: sessionErrors === 0 ? 3 : sessionErrors <= 2 ? 2 : 1,
       coinsEarned: sessionCoinsEarned + 20,
+      independentRatio:
+        completedWords.length + sessionErrors > 0
+          ? completedWords.length / (completedWords.length + sessionErrors)
+          : 1,
     });
 
     soundFx.playLevelComplete();

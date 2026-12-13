@@ -189,6 +189,7 @@ export const Etapa1Session: React.FC<Props> = ({ patternId, worldId, onRecordAtt
             wordsCompleted: statsRef.current.words,
             starsEarned: stars,
             coinsEarned: 20,
+            independentRatio: ratio,
           });
         }
         const end = ETAPA1_INSTRUCTIONS.find((i) => i.id === 'feedback-fim')!;

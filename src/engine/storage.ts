@@ -27,6 +27,11 @@ export function getDefaultAppState(): AppState {
     claimedMissions: [],
     sessions: [],
     activePatternId: 'VOGAIS',
+    albumStars: 0,
+    ownedAccessories: [],
+    equippedAccessoryId: null,
+    trailProgress: {},
+    redesignMigrated: true,
     lastSavedAt: new Date().toISOString(),
   };
 }
@@ -45,6 +50,19 @@ export function loadAppState(): AppState {
     if (!raw) return getDefaultAppState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const defaults = getDefaultAppState();
+    // Migração do redesenho mobile: moedas, medalhas e missões viram
+    // estrelas do Álbum sem perda — 1 moeda = 1 estrela, medalha = 10,
+    // missão resgatada = 5, somadas às estrelas já ganhas. Itens da antiga
+    // lojinha continuam guardados em ownedShopItems. Roda uma única vez.
+    const redesignMigrated = Boolean(parsed.redesignMigrated);
+    const migratedAlbumStars = redesignMigrated
+      ? typeof parsed.albumStars === 'number'
+        ? parsed.albumStars
+        : 0
+      : (parsed.stars ?? 0) +
+        (parsed.coins ?? 0) +
+        (Array.isArray(parsed.unlockedMedals) ? parsed.unlockedMedals.length * 10 : 0) +
+        (Array.isArray(parsed.claimedMissions) ? parsed.claimedMissions.length * 5 : 0);
     return {
       ...defaults,
       ...parsed,
@@ -66,6 +84,14 @@ export function loadAppState(): AppState {
           : ['item-claquete'],
       equippedShopItemId: parsed.equippedShopItemId || 'item-claquete',
       claimedMissions: Array.isArray(parsed.claimedMissions) ? parsed.claimedMissions : [],
+      albumStars: migratedAlbumStars,
+      ownedAccessories: Array.isArray(parsed.ownedAccessories) ? parsed.ownedAccessories : [],
+      equippedAccessoryId: parsed.equippedAccessoryId ?? null,
+      trailProgress:
+        parsed.trailProgress && typeof parsed.trailProgress === 'object'
+          ? parsed.trailProgress
+          : {},
+      redesignMigrated: true,
     };
   } catch {
     return getDefaultAppState();

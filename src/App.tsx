@@ -1,36 +1,24 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import {
-  AudioLines,
-  Coins,
-  Compass,
-  Globe,
-  Home,
-  Lock,
-  Play,
-  Settings,
-  Star,
-  Trophy,
-  User as UserIcon,
-  Volume2,
-} from 'lucide-react';
+import { Home, Volume2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
-import { AdventureMap } from './components/AdventureMap.tsx';
 import { AssessmentFlow } from './components/AssessmentFlow.tsx';
 import {
-  CharacterCompanion,
-  OfficialCharacterAvatar,
-  TorajoCastShowcase,
-} from './components/CharacterCompanion.tsx';
-import { ParentDashboard } from './components/ParentDashboard.tsx';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
-import { PronunciationReview } from './components/PronunciationReview.tsx';
-import { RewardsAlbum } from './components/RewardsAlbum.tsx';
+  ChildAlbum,
+  ChildHome,
+  ParentGate,
+  WorldMap,
+  WorldTrail,
+  stopsCompleted,
+  worldUnlocked,
+} from './components/ChildScreens.tsx';
 import { Etapa1Session } from './components/Etapa1Session.tsx';
 import { GravarSons } from './components/GravarSons.tsx';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
+import { ParentDashboard } from './components/ParentDashboard.tsx';
+import { PronunciationReview } from './components/PronunciationReview.tsx';
 import { SessionRunner, type SessionSummaryPayload } from './components/SessionRunner.tsx';
-import { SHOP_ITEMS, TORAJO_CAST, getCustomCharacterAssets } from './data/assets.ts';
-import { PATTERN_MODULES } from './data/curriculum.ts';
-import { VERADE_PLAZA_BANNER, WORLDS } from './data/worlds.ts';
+import { getCustomCharacterAssets } from './data/assets.ts';
+import { REDESIGN_WORLDS, type RedesignWorld } from './data/redesign.ts';
 import {
   MVP_PATTERNS,
   getNextPatternToUnlock,
@@ -56,33 +44,27 @@ import type {
   WorldId,
 } from './types/pedagogy.ts';
 
-type Screen =
-  | 'home'
-  | 'worlds'
-  | 'profile'
-  | 'assessment'
-  | 'session'
-  | 'map'
-  | 'album'
-  | 'review'
-  | 'parents';
+/**
+ * Redesenho mobile — somente estas telas:
+ * Início, Mapa dos mundos, Trilha, Jogo, Álbum e Área dos Pais.
+ * Sem barra de navegação inferior; perfil/áudios/sincronização vivem
+ * atrás do cadeado dos pais (segurar 3s + conta).
+ */
+type Screen = 'home' | 'map' | 'trail' | 'game' | 'album' | 'parents-gate' | 'parents';
+type ParentsTab = 'gravar' | 'perfil' | 'audios' | 'relatorios';
 
 export function App() {
   const [appState, setAppState] = useState<AppState>(() => loadAppState());
   const [screen, setScreen] = useState<Screen>('home');
-  const [selectedWorld, setSelectedWorld] = useState<WorldId>(appState.profile.favoriteWorld);
+  const [parentsTab, setParentsTab] = useState<ParentsTab>('gravar');
+  const [selectedWorld, setSelectedWorld] = useState<WorldId>('universo-torajo');
   const [forcedPatternId, setForcedPatternId] = useState<SyllablePatternId | undefined>(undefined);
   const [sessionRunKey, setSessionRunKey] = useState(0);
-  const [bannerImgErrors, setBannerImgErrors] = useState<Record<string, boolean>>({});
+  const [needsAssessment, setNeedsAssessment] = useState(false);
   const [customAssets, setCustomAssets] = useState<Partial<Record<TorajoCharacterId, string>>>(() =>
     getCustomCharacterAssets(),
   );
-  const [homeCompanionMessage, setHomeCompanionMessage] = useState(
-    'Olá! Vamos continuar nossa aventura pelas sílabas? Toque em Continuar Aventura para jogar!',
-  );
-  const [homeCompanionChar, setHomeCompanionChar] = useState<TorajoCharacterId>('torajo');
 
-  // Auth & Cloud SQL sync state
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -101,24 +83,22 @@ export function App() {
         setAppState((prev) => ({
           ...prev,
           ...cloud,
-          profile: {
-            ...prev.profile,
-            ...cloud.profile,
-          },
-          mastery: {
-            ...prev.mastery,
-            ...(cloud.mastery || {}),
-          },
-          collectedWords: {
-            ...prev.collectedWords,
-            ...(cloud.collectedWords || {}),
-          },
+          profile: { ...prev.profile, ...cloud.profile },
+          mastery: { ...prev.mastery, ...(cloud.mastery || {}) },
+          collectedWords: { ...prev.collectedWords, ...(cloud.collectedWords || {}) },
           unlockedPatterns:
             cloud.unlockedPatterns && cloud.unlockedPatterns.length > prev.unlockedPatterns.length
               ? cloud.unlockedPatterns
               : prev.unlockedPatterns,
           stars: Math.max(prev.stars, cloud.stars ?? 0),
           coins: Math.max(prev.coins, cloud.coins ?? 30),
+          albumStars: Math.max(prev.albumStars ?? 0, cloud.albumStars ?? 0),
+          ownedAccessories: Array.from(
+            new Set([...(prev.ownedAccessories || []), ...(cloud.ownedAccessories || [])]),
+          ),
+          equippedAccessoryId: prev.equippedAccessoryId ?? cloud.equippedAccessoryId ?? null,
+          trailProgress: { ...(cloud.trailProgress || {}), ...(prev.trailProgress || {}) },
+          redesignMigrated: true,
           ownedShopItems: Array.from(
             new Set([...(prev.ownedShopItems || []), ...(cloud.ownedShopItems || [])]),
           ),
@@ -144,9 +124,7 @@ export function App() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
-      if (user) {
-        syncDownOrUp(user, loadAppState());
-      }
+      if (user) syncDownOrUp(user, loadAppState());
     });
     return () => unsub();
   }, [syncDownOrUp]);
@@ -159,26 +137,20 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [appState, firebaseUser]);
 
-  const activeWorld = WORLDS[selectedWorld];
-  const equippedItem = SHOP_ITEMS.find((i) => i.id === appState.equippedShopItemId) ?? SHOP_ITEMS[0];
-  const mvpModules = PATTERN_MODULES.filter((m) => m.availableInMvp);
-  const unlockedSet = new Set(appState.unlockedPatterns ?? ['NH']);
-  const currentPhaseMod =
-    mvpModules.find((m) => unlockedSet.has(m.id) && !appState.mastery[m.id]?.mastered) ??
-    mvpModules.find((m) => m.id === appState.activePatternId) ??
-    mvpModules[0];
-  const currentGuide = TORAJO_CAST[currentPhaseMod.hostCharacter];
-  const masteredCount = mvpModules.filter((m) => appState.mastery[m.id]?.mastered).length;
-  const adventurePct = Math.round((unlockedSet.size / mvpModules.length) * 100);
+  const currentWorld: RedesignWorld =
+    REDESIGN_WORLDS.find((w) => worldUnlocked(w, appState) && stopsCompleted(w, appState) < 8) ??
+    REDESIGN_WORLDS[0];
+  const trailWorld = REDESIGN_WORLDS.find((w) => w.id === selectedWorld) ?? REDESIGN_WORLDS[0];
 
-  const handleStartPrimarySession = () => {
-    if (!appState.profile.assessmentCompleted && appState.sessions.length === 0) {
-      setScreen('assessment');
-    } else {
-      setForcedPatternId(undefined);
-      setSessionRunKey((k) => k + 1);
-      setScreen('session');
-    }
+  const startGame = (world: RedesignWorld) => {
+    setSelectedWorld(world.id);
+    const pattern = world.stops[0]?.patternId;
+    setForcedPatternId(pattern);
+    setNeedsAssessment(
+      !appState.profile.assessmentCompleted && appState.sessions.length === 0 && world.order === 1,
+    );
+    setSessionRunKey((k) => k + 1);
+    setScreen('game');
   };
 
   const handleRecordAttempt = (
@@ -200,7 +172,6 @@ export function App() {
             }),
           }
         : prev.mastery;
-
       const nextWords = { ...prev.collectedWords };
       if (unlockedWord) {
         const existing = nextWords[unlockedWord.wordId];
@@ -210,55 +181,39 @@ export function App() {
           unlockedAt: existing?.unlockedAt ?? new Date().toISOString(),
         };
       }
-
-      return {
-        ...prev,
-        mastery: nextMastery,
-        collectedWords: nextWords,
-      };
+      return { ...prev, mastery: nextMastery, collectedWords: nextWords };
     });
-  };
-
-  const handleAwardCoins = (amount: number) => {
-    setAppState((prev) => ({
-      ...prev,
-      coins: prev.coins + amount,
-    }));
   };
 
   const handleSessionAchieved = useCallback((summary: SessionSummaryPayload) => {
     setAppState((prev) => {
-      // Próxima fase só libera com domínio (acertos sem ajuda em dias diferentes).
+      // Próximo padrão/mundo só libera com domínio (dias diferentes).
       const mastered = Boolean(prev.mastery[summary.patternId]?.mastered);
       const nextUnlock = mastered
         ? getNextPatternToUnlock(prev.unlockedPatterns, summary.patternId)
         : null;
-      const nextUnlockedPatterns = nextUnlock
-        ? [...prev.unlockedPatterns, nextUnlock]
-        : prev.unlockedPatterns;
-
+      // Próxima parada só com pelo menos 80% de acertos sem ajuda.
+      const world = REDESIGN_WORLDS.find((w) => w.stops[0]?.patternId === summary.patternId);
+      const trailProgress = { ...(prev.trailProgress || {}) };
+      if (world && (summary.independentRatio ?? 0) >= 0.8) {
+        trailProgress[world.id] = Math.min(8, (trailProgress[world.id] ?? 0) + 1);
+      }
       return {
         ...prev,
         stars: prev.stars + summary.starsEarned,
+        albumStars: (prev.albumStars ?? 0) + summary.starsEarned,
         coins: prev.coins + 20,
-        unlockedPatterns: nextUnlockedPatterns,
+        unlockedPatterns: nextUnlock
+          ? [...prev.unlockedPatterns, nextUnlock]
+          : prev.unlockedPatterns,
         activePatternId: nextUnlock ?? prev.activePatternId,
+        trailProgress,
         sessions: [
           ...prev.sessions,
-          {
-            id: `sess-${Date.now()}`,
-            ...summary,
-            completedAt: new Date().toISOString(),
-          },
+          { id: `sess-${Date.now()}`, ...summary, completedAt: new Date().toISOString() },
         ],
       };
     });
-  }, []);
-
-  const handleGoToNextPattern = useCallback((nextPatternId: SyllablePatternId) => {
-    setForcedPatternId(nextPatternId);
-    setSessionRunKey((k) => k + 1);
-    setScreen('session');
   }, []);
 
   const handleGoogleSignIn = async () => {
@@ -273,433 +228,106 @@ export function App() {
     }
   };
 
-  const handleGoogleSignOut = async () => {
-    await logOut();
-    setFirebaseUser(null);
+  const exitToHome = () => {
+    audioEngine.stop();
+    setScreen('home');
   };
 
-  const handleSyncNow = async () => {
-    if (!firebaseUser) return;
-    setCloudSyncing(true);
-    setCloudError(null);
-    try {
-      await saveCloudState(appState);
-    } catch {
-      setCloudError('Não foi possível salvar na nuvem neste momento.');
-    } finally {
-      setCloudSyncing(false);
-    }
-  };
-
-  const handleResetProgress = async () => {
-    const fresh = resetLocalAppState();
-    setAppState(fresh);
-    setSelectedWorld(fresh.profile.favoriteWorld);
-    if (firebaseUser) {
-      await resetCloudState().catch(() => {});
-    }
-  };
+  const isEtapa1Pattern =
+    forcedPatternId === 'VOGAIS' ||
+    forcedPatternId === 'MLV' ||
+    (!forcedPatternId &&
+      (appState.activePatternId === 'VOGAIS' || appState.activePatternId === 'MLV'));
 
   return (
-    <div className="min-h-screen bg-[#f2f8f5] pb-20">
-      {/* Top Bar limpo e intuitivo (3 zonas) */}
-      <header className="sticky top-0 z-30 border-b-2 border-emerald-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.stop();
-              setScreen('home');
-            }}
-            className="text-left text-base font-black tracking-tight text-emerald-700 whitespace-nowrap shrink-0 sm:text-lg"
-          >
-            Mundo Torajo: Leitura
-          </button>
+    <div className="min-h-[100dvh] bg-emerald-50">
+      <OfflineIndicator />
 
-          <nav className="hidden items-center gap-6 text-sm font-bold text-slate-600 md:flex">
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.stop();
-                setScreen('home');
+      {screen === 'home' && (
+        <ChildHome
+          state={appState}
+          customAssets={customAssets}
+          onPlay={() => startGame(currentWorld)}
+          onMap={() => setScreen('map')}
+          onAlbum={() => setScreen('album')}
+          onParents={() => setScreen('parents-gate')}
+        />
+      )}
+
+      {screen === 'map' && (
+        <WorldMap
+          state={appState}
+          onBack={exitToHome}
+          onOpenWorld={(world) => {
+            setSelectedWorld(world.id);
+            setScreen('trail');
+          }}
+        />
+      )}
+
+      {screen === 'trail' && (
+        <WorldTrail
+          state={appState}
+          world={trailWorld}
+          customAssets={customAssets}
+          onBack={() => setScreen('map')}
+          onPlayStop={startGame}
+        />
+      )}
+
+      {screen === 'album' && (
+        <ChildAlbum
+          state={appState}
+          customAssets={customAssets}
+          onBack={exitToHome}
+          onBuyAccessory={(id, cost) =>
+            setAppState((prev) => {
+              if ((prev.ownedAccessories ?? []).includes(id) || (prev.albumStars ?? 0) < cost) {
+                return prev;
+              }
+              return {
+                ...prev,
+                albumStars: (prev.albumStars ?? 0) - cost,
+                ownedAccessories: [...(prev.ownedAccessories ?? []), id],
+                equippedAccessoryId: id,
+              };
+            })
+          }
+          onEquipAccessory={(id) =>
+            setAppState((prev) => ({ ...prev, equippedAccessoryId: id }))
+          }
+        />
+      )}
+
+      {screen === 'game' && (
+        <div className="relative mx-auto h-[100dvh] w-full max-w-md overflow-hidden bg-emerald-50 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+          {needsAssessment ? (
+            <AssessmentFlow
+              worldId={selectedWorld}
+              customAssets={customAssets}
+              onComplete={(recommendedPattern) => {
+                setAppState((prev) => ({
+                  ...prev,
+                  activePatternId: recommendedPattern,
+                  unlockedPatterns: Array.from(
+                    new Set([...prev.unlockedPatterns, ...getPatternsUpTo(recommendedPattern)]),
+                  ),
+                  profile: { ...prev.profile, assessmentCompleted: true },
+                }));
+                setForcedPatternId(recommendedPattern);
+                setNeedsAssessment(false);
+                setSessionRunKey((k) => k + 1);
               }}
-              className={`transition-colors hover:text-emerald-700 whitespace-nowrap shrink-0 ${
-                screen === 'home' ? 'font-black text-emerald-700 underline decoration-2 underline-offset-4' : ''
-              }`}
-            >
-              Início
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('map')}
-              className={`transition-colors hover:text-emerald-700 whitespace-nowrap shrink-0 ${
-                screen === 'map' ? 'font-black text-emerald-700 underline decoration-2 underline-offset-4' : ''
-              }`}
-            >
-              Aventura
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('parents')}
-              className={`text-xs font-semibold text-slate-400 transition-colors hover:text-slate-700 whitespace-nowrap shrink-0 ${
-                screen === 'parents' ? 'font-bold text-slate-700 underline underline-offset-4' : ''
-              }`}
-            >
-              Área dos Pais
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1 rounded-xl border-2 border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-black text-amber-900 tabular-nums">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-              <span>{appState.stars}</span>
-            </div>
-            <div className="hidden items-center gap-1 rounded-xl border-2 border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-900 tabular-nums sm:flex">
-              <Coins className="h-3.5 w-3.5 text-emerald-600" />
-              <span>{appState.coins}</span>
-            </div>
-
-            <PWAInstallButton />
-
-            {screen !== 'session' ? (
-              <button
-                type="button"
-                onClick={handleStartPrimarySession}
-                className="hidden min-h-[40px] items-center gap-1.5 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-1.5 text-xs font-black text-white transition-all hover:bg-emerald-600 active:translate-y-0.5 active:border-b-2 sm:inline-flex whitespace-nowrap shrink-0"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Jogar
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setScreen('profile')}
-                aria-label="Perfil e áudio"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border-2 border-slate-200 border-b-4 bg-slate-50 px-3 text-xs font-extrabold text-slate-700 whitespace-nowrap shrink-0"
-              >
-                <Settings className="h-4 w-4" />
-                Áudio
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl pt-3">
-        <OfflineIndicator />
-
-        {screen === 'home' && (
-          <div className="space-y-5 p-4">
-            {/* Entrada do Mundo de Aventura */}
-            <section className="overflow-hidden rounded-3xl border-2 border-emerald-300 bg-white shadow-sm">
-              <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
-                <div className="relative min-h-[210px] bg-emerald-100 lg:order-2 lg:col-span-6">
-                  {!bannerImgErrors[activeWorld.id] ? (
-                    <img
-                      src={activeWorld.bannerImage}
-                      alt={activeWorld.title}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setBannerImgErrors((prev) => ({ ...prev, [activeWorld.id]: true }))
-                      }
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className={`flex h-full w-full items-center justify-center p-8 ${activeWorld.accentBgClass}`}
-                    >
-                      <p className={`text-xl font-black ${activeWorld.accentTextClass}`}>
-                        {activeWorld.title}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col justify-between p-5 sm:p-8 lg:order-1 lg:col-span-6">
-                  <div>
-                    <div className="flex items-center gap-3.5">
-                      <OfficialCharacterAvatar
-                        character={TORAJO_CAST.torajo}
-                        sizeClass="h-16 w-16 sm:h-20 sm:w-20"
-                        customAssets={customAssets}
-                      />
-                      <div>
-                        <p className="text-xs font-extrabold text-emerald-700">
-                          {activeWorld.title} · {equippedItem.title}
-                        </p>
-                        <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-                          Olá, {appState.profile.nickname}!
-                        </h1>
-                      </div>
-                    </div>
-
-                    <p className="mt-4 text-base font-semibold leading-relaxed text-slate-700">
-                      Torajo e a turma estão na trilha esperando você para a fase{' '}
-                      <strong className="text-emerald-800">{currentPhaseMod.label}</strong>!
-                    </p>
-
-                    {/* Resumo visual de progressão */}
-                    <div className="mt-4 rounded-2xl border-2 border-emerald-100 bg-emerald-50/70 p-3.5">
-                      <div className="flex items-center justify-between text-xs font-black text-emerald-950">
-                        <span>
-                          Sua jornada ({masteredCount}/{mvpModules.length} fases dominadas)
-                        </span>
-                        <span className="tabular-nums">{adventurePct}%</span>
-                      </div>
-                      <div className="mt-2 h-3.5 w-full overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5">
-                        <div
-                          className="h-full rounded-lg bg-gradient-to-r from-emerald-400 to-emerald-500 transition-[width] duration-300"
-                          style={{ width: `${adventurePct}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ação principal óbvia */}
-                  <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={handleStartPrimarySession}
-                      className="flex min-h-[60px] flex-1 items-center justify-center gap-2.5 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-3.5 text-lg font-black text-white shadow-sm transition-all hover:bg-emerald-600 active:translate-y-0.5 active:border-b-2 whitespace-nowrap"
-                    >
-                      <Play className="h-6 w-6 fill-current" />
-                      JOGAR
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setScreen('map')}
-                      className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-sky-300 border-b-4 bg-sky-50 px-5 py-3 text-sm font-black text-sky-900 hover:bg-sky-100 active:translate-y-0.5 active:border-b-2 whitespace-nowrap"
-                    >
-                      <Compass className="h-5 w-5" />
-                      Mapa de Fases
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-          </div>
-        )}
-
-        {screen === 'worlds' && (
-          <div className="space-y-6 p-4">
-            <div className="rounded-3xl border-2 border-sky-200 bg-white p-6 shadow-sm">
-              <h1 className="text-2xl font-black text-slate-900 sm:text-3xl">
-                Escolha o Mundo da Aventura
-              </h1>
-              <p className="mt-1 text-sm font-medium text-slate-600">
-                Todos os mundos compartilham suas estrelas, moedas e fases desbloqueadas.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {Object.values(WORLDS).map((w) => {
-                const isSelected = w.id === selectedWorld;
-                const displayImg =
-                  w.id === 'universo-torajo' ? VERADE_PLAZA_BANNER : w.bannerImage;
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedWorld(w.id);
-                      setAppState((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, favoriteWorld: w.id },
-                      }));
-                      setScreen('home');
-                    }}
-                    className={`flex flex-col overflow-hidden rounded-3xl border-2 border-b-4 bg-white text-left shadow-sm transition-all active:translate-y-0.5 active:border-b-2 ${
-                      isSelected
-                        ? 'border-emerald-500 ring-2 ring-emerald-400/30'
-                        : 'border-slate-200 hover:border-sky-300'
-                    }`}
-                  >
-                    <div className="h-44 w-full overflow-hidden bg-slate-100">
-                      {!bannerImgErrors[w.id + '-card'] ? (
-                        <img
-                          src={displayImg}
-                          alt={w.title}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setBannerImgErrors((prev) => ({
-                              ...prev,
-                              [w.id + '-card']: true,
-                            }))
-                          }
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className={`h-full w-full ${w.accentBgClass}`} />
-                      )}
-                    </div>
-                    <div className="p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-lg font-black text-slate-900">{w.title}</h2>
-                        {isSelected && (
-                          <span className="text-xs font-black text-emerald-700">Ativo</span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm font-bold text-slate-700">{w.subtitle}</p>
-                      <p className="mt-2 text-xs font-medium leading-relaxed text-slate-600">
-                        {w.everydayStoryIntro}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {screen === 'profile' && (
-          <div className="mx-auto max-w-lg p-4">
-            <div className="space-y-5 rounded-3xl border-2 border-indigo-200 bg-white p-6 shadow-sm">
-              <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900">
-                <UserIcon className="h-6 w-6 text-indigo-600" /> Perfil e Áudio
-              </h1>
-
-              <div>
-                <label htmlFor="child-nickname" className="block text-sm font-bold text-slate-700">
-                  Como você gosta de ser chamada?
-                </label>
-                <input
-                  id="child-nickname"
-                  type="text"
-                  maxLength={25}
-                  value={appState.profile.nickname}
-                  onChange={(e) =>
-                    setAppState((prev) => ({
-                      ...prev,
-                      profile: { ...prev.profile, nickname: e.target.value || 'Amiga' },
-                    }))
-                  }
-                  className="mt-1.5 min-h-[48px] w-full rounded-2xl border-2 border-slate-300 px-4 text-base font-bold text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="audio-volume"
-                  className="flex items-center justify-between text-sm font-bold text-slate-700"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Volume2 className="h-4 w-4" /> Volume da voz
-                  </span>
-                  <span className="tabular-nums">
-                    {Math.round(appState.profile.audioVolume * 100)}%
-                  </span>
-                </label>
-                <input
-                  id="audio-volume"
-                  type="range"
-                  min={0.2}
-                  max={1}
-                  step={0.05}
-                  value={appState.profile.audioVolume}
-                  onChange={(e) =>
-                    setAppState((prev) => ({
-                      ...prev,
-                      profile: { ...prev.profile, audioVolume: Number(e.target.value) },
-                    }))
-                  }
-                  className="mt-2 h-3 w-full cursor-pointer accent-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="audio-rate"
-                  className="flex items-center justify-between text-sm font-bold text-slate-700"
-                >
-                  <span>Velocidade da pronúncia</span>
-                  <span className="tabular-nums">{appState.profile.audioRate.toFixed(2)}x</span>
-                </label>
-                <input
-                  id="audio-rate"
-                  type="range"
-                  min={0.6}
-                  max={1.05}
-                  step={0.05}
-                  value={appState.profile.audioRate}
-                  onChange={(e) =>
-                    setAppState((prev) => ({
-                      ...prev,
-                      profile: { ...prev.profile, audioRate: Number(e.target.value) },
-                    }))
-                  }
-                  className="mt-2 h-3 w-full cursor-pointer accent-emerald-600"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  audioEngine.speakWithCharacterVoice({
-                    characterId: 'torajo',
-                    text: `Olá ${appState.profile.nickname}! Vamos ler juntas no Mundo Torajo.`,
-                    context: 'greeting',
-                    voiceConfig: { interrupt: true },
-                  })
-                }
-                className="min-h-[50px] w-full rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2.5 text-sm font-black text-white hover:bg-emerald-600 active:translate-y-0.5 active:border-b-2"
-              >
-                Testar voz do Torajo em Português
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('review')}
-                className="min-h-[48px] w-full rounded-2xl border-2 border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-extrabold text-indigo-900 hover:bg-indigo-100"
-              >
-                Abrir Conferência de Pronúncia
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('assessment')}
-                className="min-h-[48px] w-full rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-2 text-sm font-extrabold text-sky-900 hover:bg-sky-100"
-              >
-                Refazer descoberta inicial (6 perguntas)
-              </button>
-            </div>
-          </div>
-        )}
-
-        {screen === 'assessment' && (
-          <AssessmentFlow
-            worldId={selectedWorld}
-            customAssets={customAssets}
-            onComplete={(recommendedPattern) => {
-              setAppState((prev) => ({
-                ...prev,
-                activePatternId: recommendedPattern,
-                unlockedPatterns: Array.from(
-                  new Set([...prev.unlockedPatterns, ...getPatternsUpTo(recommendedPattern)]),
-                ),
-                profile: { ...prev.profile, assessmentCompleted: true },
-              }));
-              setForcedPatternId(recommendedPattern);
-              setSessionRunKey((k) => k + 1);
-              setScreen('session');
-            }}
-            onSkip={() => {
-              setAppState((prev) => ({
-                ...prev,
-                profile: { ...prev.profile, assessmentCompleted: true },
-              }));
-              setSessionRunKey((k) => k + 1);
-              setScreen('session');
-            }}
-          />
-        )}
-
-        {screen === 'session' &&
-          (forcedPatternId === 'VOGAIS' ||
-            forcedPatternId === 'MLV' ||
-            (!forcedPatternId &&
-              (appState.activePatternId === 'VOGAIS' || appState.activePatternId === 'MLV'))) && (
+              onSkip={() => {
+                setAppState((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, assessmentCompleted: true },
+                }));
+                setNeedsAssessment(false);
+                setSessionRunKey((k) => k + 1);
+              }}
+            />
+          ) : isEtapa1Pattern ? (
             <Etapa1Session
               key={sessionRunKey}
               patternId={forcedPatternId ?? appState.activePatternId}
@@ -707,166 +335,201 @@ export function App() {
               customAssets={customAssets}
               onRecordAttempt={handleRecordAttempt}
               onSessionAchieved={handleSessionAchieved}
-              onPauseExit={() => setScreen('home')}
+              onPauseExit={exitToHome}
+            />
+          ) : (
+            <SessionRunner
+              key={sessionRunKey}
+              appState={appState}
+              worldId={selectedWorld}
+              forcedPatternId={forcedPatternId}
+              customAssets={customAssets}
+              onRecordAttempt={handleRecordAttempt}
+              onAwardCoins={(amount) =>
+                setAppState((prev) => ({ ...prev, coins: prev.coins + amount }))
+              }
+              onSessionAchieved={handleSessionAchieved}
+              onGoToNextPattern={(nextPatternId) => {
+                setForcedPatternId(nextPatternId);
+                setSessionRunKey((k) => k + 1);
+              }}
+              onGoToAlbum={() => setScreen('album')}
+              onPauseExit={exitToHome}
             />
           )}
+        </div>
+      )}
 
-        {screen === 'session' &&
-          !(
-            forcedPatternId === 'VOGAIS' ||
-            forcedPatternId === 'MLV' ||
-            (!forcedPatternId &&
-              (appState.activePatternId === 'VOGAIS' || appState.activePatternId === 'MLV'))
-          ) && (
-          <SessionRunner
-            key={sessionRunKey}
-            appState={appState}
-            worldId={selectedWorld}
-            forcedPatternId={forcedPatternId}
-            customAssets={customAssets}
-            onRecordAttempt={handleRecordAttempt}
-            onAwardCoins={handleAwardCoins}
-            onSessionAchieved={handleSessionAchieved}
-            onGoToNextPattern={handleGoToNextPattern}
-            onGoToAlbum={() => {
-              setForcedPatternId(undefined);
-              setScreen('album');
-            }}
-            onPauseExit={() => setScreen('home')}
-          />
-        )}
+      {screen === 'parents-gate' && (
+        <ParentGate onPass={() => setScreen('parents')} onCancel={exitToHome} />
+      )}
 
-        {screen === 'map' && (
-          <AdventureMap
-            appState={appState}
-            customAssets={customAssets}
-            onStartPattern={(pid) => {
-              setForcedPatternId(pid);
-              setSessionRunKey((k) => k + 1);
-              setScreen('session');
-            }}
-          />
-        )}
-
-        {screen === 'review' && (
-          <PronunciationReview
-            customAssets={customAssets}
-            onAssetsChanged={() => setCustomAssets(getCustomCharacterAssets())}
-          />
-        )}
-
-        {screen === 'album' && (
-          <RewardsAlbum
-            appState={appState}
-            customAssets={customAssets}
-            onChangeBadgeColor={(color) =>
-              setAppState((prev) => ({
-                ...prev,
-                profile: { ...prev.profile, avatarBadgeColor: color },
-              }))
-            }
-            onClaimMission={(missionId, rewardCoins) =>
-              setAppState((prev) => {
-                if (prev.claimedMissions.includes(missionId)) return prev;
-                return {
-                  ...prev,
-                  coins: prev.coins + rewardCoins,
-                  claimedMissions: [...prev.claimedMissions, missionId],
-                };
-              })
-            }
-            onBuyShopItem={(itemId, cost) =>
-              setAppState((prev) => {
-                if (prev.ownedShopItems.includes(itemId) || prev.coins < cost) return prev;
-                return {
-                  ...prev,
-                  coins: prev.coins - cost,
-                  ownedShopItems: [...prev.ownedShopItems, itemId],
-                  equippedShopItemId: itemId,
-                };
-              })
-            }
-            onEquipShopItem={(itemId) =>
-              setAppState((prev) => ({
-                ...prev,
-                equippedShopItemId: itemId,
-              }))
-            }
-          />
-        )}
-
-        {screen === 'parents' && (
-          <div className="space-y-5 p-4">
-            <GravarSons />
-            <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => setScreen('profile')} className="min-h-[52px] rounded-2xl border-2 border-indigo-200 bg-indigo-50 px-5 text-sm font-extrabold text-indigo-900">
-                Perfil e áudio
-              </button>
-              <button type="button" onClick={() => setScreen('review')} className="min-h-[52px] rounded-2xl border-2 border-sky-200 bg-sky-50 px-5 text-sm font-extrabold text-sky-900">
-                Conferência de pronúncia
-              </button>
-              <button type="button" onClick={() => setScreen('album')} className="min-h-[52px] rounded-2xl border-2 border-amber-200 bg-amber-50 px-5 text-sm font-extrabold text-amber-900">
-                Conquistas e lojinha
-              </button>
-            </div>
-          <ParentDashboard
-            appState={appState}
-            customAssets={customAssets}
-            onAssetsChanged={() => setCustomAssets(getCustomCharacterAssets())}
-            onUnlockAllPatterns={() =>
-              setAppState((prev) => ({
-                ...prev,
-                unlockedPatterns: [...MVP_PATTERNS],
-              }))
-            }
-            guardianEmail={firebaseUser?.email ?? null}
-            cloudSyncing={cloudSyncing}
-            cloudError={cloudError}
-            onGoogleSignIn={handleGoogleSignIn}
-            onGoogleSignOut={handleGoogleSignOut}
-            onSyncNow={handleSyncNow}
-            onResetProgress={handleResetProgress}
-          />
-          </div>
-        )}
-      </main>
-
-      {/* Navegação inferior infantil simplificada + conferência + área dos pais */}
-      {screen !== 'session' && (
-        <nav className="fixed bottom-0 left-0 right-0 z-30 border-t-2 border-emerald-200/80 bg-white/95 backdrop-blur-md md:hidden">
-          <div className="mx-auto grid h-14 max-w-xl grid-cols-3">
+      {screen === 'parents' && (
+        <div className="mx-auto min-h-[100dvh] w-full max-w-3xl bg-slate-50 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-black text-slate-900">Área dos Pais</h1>
             <button
               type="button"
-              onClick={() => setScreen('home')}
-              className={`flex min-h-[44px] flex-col items-center justify-center text-[11px] font-black ${
-                screen === 'home' ? 'text-emerald-600' : 'text-slate-600'
-              }`}
+              onClick={exitToHome}
+              aria-label="Voltar ao início"
+              className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm"
             >
-              <Home className="h-5 w-5" />
-              <span>Início</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('map')}
-              className={`flex min-h-[44px] flex-col items-center justify-center text-[11px] font-black ${
-                screen === 'map' ? 'text-emerald-600' : 'text-slate-600'
-              }`}
-            >
-              <Compass className="h-5 w-5" />
-              <span>Aventura</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen('parents')}
-              className={`flex min-h-[44px] flex-col items-center justify-center text-[10px] font-semibold ${
-                screen === 'parents' ? 'text-slate-700' : 'text-slate-400'
-              }`}
-            >
-              <Lock className="h-4 w-4" />
-              <span>Pais</span>
+              <Home className="h-8 w-8" />
             </button>
           </div>
-        </nav>
+
+          <nav className="mt-3 flex flex-wrap gap-2" aria-label="Seções da Área dos Pais">
+            {(
+              [
+                ['gravar', 'Gravar sons'],
+                ['perfil', 'Perfil e áudio'],
+                ['audios', 'Áudios e conferência'],
+                ['relatorios', 'Relatórios e sincronização'],
+              ] as [ParentsTab, string][]
+            ).map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setParentsTab(tab)}
+                className={`min-h-[52px] rounded-2xl px-4 text-sm font-extrabold ${
+                  parentsTab === tab
+                    ? 'bg-emerald-500 text-white'
+                    : 'border-2 border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="mt-4 space-y-5">
+            {parentsTab === 'gravar' && <GravarSons />}
+
+            {parentsTab === 'perfil' && (
+              <section className="space-y-5 rounded-3xl border-2 border-indigo-200 bg-white p-6 shadow-sm">
+                <div>
+                  <label htmlFor="child-nickname" className="block text-sm font-bold text-slate-700">
+                    Como ela gosta de ser chamada?
+                  </label>
+                  <input
+                    id="child-nickname"
+                    type="text"
+                    maxLength={25}
+                    value={appState.profile.nickname}
+                    onChange={(e) =>
+                      setAppState((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, nickname: e.target.value || 'Amiga' },
+                      }))
+                    }
+                    className="mt-1.5 min-h-[52px] w-full rounded-2xl border-2 border-slate-300 px-4 text-base font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="audio-volume" className="flex items-center justify-between text-sm font-bold text-slate-700">
+                    <span className="flex items-center gap-1.5">
+                      <Volume2 className="h-4 w-4" /> Volume da voz
+                    </span>
+                    <span className="tabular-nums">{Math.round(appState.profile.audioVolume * 100)}%</span>
+                  </label>
+                  <input
+                    id="audio-volume"
+                    type="range"
+                    min={0.2}
+                    max={1}
+                    step={0.05}
+                    value={appState.profile.audioVolume}
+                    onChange={(e) =>
+                      setAppState((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, audioVolume: Number(e.target.value) },
+                      }))
+                    }
+                    className="mt-2 h-3 w-full cursor-pointer accent-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="audio-rate" className="flex items-center justify-between text-sm font-bold text-slate-700">
+                    <span>Velocidade da pronúncia</span>
+                    <span className="tabular-nums">{appState.profile.audioRate.toFixed(2)}x</span>
+                  </label>
+                  <input
+                    id="audio-rate"
+                    type="range"
+                    min={0.6}
+                    max={1.05}
+                    step={0.05}
+                    value={appState.profile.audioRate}
+                    onChange={(e) =>
+                      setAppState((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, audioRate: Number(e.target.value) },
+                      }))
+                    }
+                    className="mt-2 h-3 w-full cursor-pointer accent-emerald-600"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <PWAInstallButton />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNeedsAssessment(true);
+                      setScreen('game');
+                    }}
+                    className="min-h-[52px] rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 text-sm font-extrabold text-sky-900"
+                  >
+                    Refazer verificação inicial
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {parentsTab === 'audios' && (
+              <PronunciationReview
+                customAssets={customAssets}
+                onAssetsChanged={() => setCustomAssets(getCustomCharacterAssets())}
+              />
+            )}
+
+            {parentsTab === 'relatorios' && (
+              <ParentDashboard
+                appState={appState}
+                customAssets={customAssets}
+                onAssetsChanged={() => setCustomAssets(getCustomCharacterAssets())}
+                onUnlockAllPatterns={() =>
+                  setAppState((prev) => ({ ...prev, unlockedPatterns: [...MVP_PATTERNS] }))
+                }
+                guardianEmail={firebaseUser?.email ?? null}
+                cloudSyncing={cloudSyncing}
+                cloudError={cloudError}
+                onGoogleSignIn={handleGoogleSignIn}
+                onGoogleSignOut={async () => {
+                  await logOut();
+                  setFirebaseUser(null);
+                }}
+                onSyncNow={async () => {
+                  if (!firebaseUser) return;
+                  setCloudSyncing(true);
+                  setCloudError(null);
+                  try {
+                    await saveCloudState(appState);
+                  } catch {
+                    setCloudError('Não foi possível salvar na nuvem neste momento.');
+                  } finally {
+                    setCloudSyncing(false);
+                  }
+                }}
+                onResetProgress={async () => {
+                  const fresh = resetLocalAppState();
+                  setAppState(fresh);
+                  setSelectedWorld('universo-torajo');
+                  if (firebaseUser) await resetCloudState().catch(() => {});
+                }}
+              />
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

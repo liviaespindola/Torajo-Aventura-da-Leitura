@@ -47,8 +47,23 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
+          // Pré-cache enxuto: só o esqueleto do app. Imagens dos mundos e
+          // personagens entram sob demanda (runtime caching abaixo), o que
+          // derruba o pré-cache de ~20MB para o tamanho do JS/CSS/HTML.
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          globIgnores: ['**/src/assets/**'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
+            {
+              // Imagens (mundos/personagens) sob demanda, por mundo visitado.
+              urlPattern: /\.(?:png|jpg|jpeg|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'torajo-images',
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
