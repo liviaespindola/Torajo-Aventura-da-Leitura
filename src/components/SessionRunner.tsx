@@ -524,6 +524,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
             <WordIllustration
               illustrationId={plan.reviewWord.illustrationId}
               word={plan.reviewWord.word}
+              sizeClass="h-40 w-40"
             />
             <div className="w-full flex-1 space-y-4">
               <WordSyllableReader
@@ -800,7 +801,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
           </div>
 
           <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
-            <WordIllustration illustrationId={activeWord.illustrationId} word={activeWord.word} />
+            <WordIllustration illustrationId={activeWord.illustrationId} word={activeWord.word} sizeClass="h-40 w-40" />
             <div className="flex flex-1 flex-wrap justify-center gap-2.5 sm:justify-start">
               <button
                 type="button"
@@ -1066,6 +1067,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
                 <WordIllustration
                   illustrationId={plan.novelTransferWord.illustrationId}
                   word={plan.novelTransferWord.word}
+                  sizeClass="h-40 w-40"
                 />
               </div>
               <p className="text-base font-medium text-slate-700">

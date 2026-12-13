@@ -60,7 +60,7 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'torajo-images',
-                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 },
+                expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, Play, RotateCcw, Star, Volume2 } from 'lucide-react';
 import { TORAJO_CAST } from '../data/assets.ts';
+import { WORD_ILLUSTRATION_FILES } from '../data/wordIllustrations.ts';
 import { ETAPA1_INSTRUCTIONS } from '../data/etapa1.ts';
 import {
   MINIGAMES,
@@ -34,6 +35,34 @@ import type { SessionSummaryPayload } from './SessionRunner.tsx';
  * Cada parada usa os 3, nunca na mesma ordem duas vezes seguidas.
  * Só aparece atividade com som já gravado pela família.
  */
+
+/** Figura Fluent Emoji 3D (WebP) com reserva para o emoji atual. */
+const FigureArt: React.FC<{ figureId: string; emoji: string; className: string }> = ({
+  figureId,
+  emoji,
+  className,
+}) => {
+  const [failed, setFailed] = useState(false);
+  const src = WORD_ILLUSTRATION_FILES[figureId];
+  if (!src || failed) {
+    return (
+      <span className={className} aria-hidden>
+        {emoji}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden
+      loading="lazy"
+      draggable={false}
+      onError={() => setFailed(true)}
+      className={`${className} object-contain`}
+    />
+  );
+};
 
 interface Item {
   id: string;
@@ -421,7 +450,7 @@ export const Mundo1Session: React.FC<Props> = ({
 
   const pieceContent = (item: Item) =>
     item.figure ? (
-      <span className="text-6xl" aria-hidden>{item.emoji}</span>
+      <FigureArt figureId={item.figure.id} emoji={item.emoji ?? ''} className="h-24 w-24 text-6xl" />
     ) : (
       <span className="text-6xl font-black">{item.label}</span>
     );
@@ -625,7 +654,17 @@ export const Mundo1Session: React.FC<Props> = ({
 
           {step.game === 'historinha' && (
             <>
-              <span className="text-[7rem] leading-none" aria-hidden>{step.emoji}</span>
+              <FigureArt
+                figureId={
+                  step.sceneId === 'historinha-1'
+                    ? 'abelha'
+                    : step.sceneId === 'historinha-2'
+                      ? 'uva'
+                      : 'ovo'
+                }
+                emoji={step.emoji}
+                className="h-44 w-44 text-[7rem] leading-none"
+              />
               <button
                 type="button"
                 onClick={() => void audioEngine.playRecordedPhrase(step.sceneId, step.text)}

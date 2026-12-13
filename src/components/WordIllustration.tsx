@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { WORD_ILLUSTRATION_FILES } from '../data/wordIllustrations.ts';
 
 interface WordIllustrationProps {
   illustrationId: string;
@@ -7,9 +8,10 @@ interface WordIllustrationProps {
 }
 
 /**
- * Ilustrações vetoriais únicas e ricas em detalhes para todas as palavras do catálogo.
- * Cada palavra possui sua própria cena desenhada com traço infantil, sombreado suave e
- * zero conteúdo mágico ou sobrenatural.
+ * Figura da palavra: Fluent Emoji 3D (WebP em /words/<id>.webp, ver
+ * src/data/wordIllustrations.ts) quando há figura fiel aprovada.
+ * Sem figura fiel (pendente) ou se o arquivo ainda não estiver no
+ * servidor, mantém o desenho vetorial atual como reserva.
  */
 export const WordIllustration: React.FC<WordIllustrationProps> = ({
   illustrationId,
@@ -672,11 +674,25 @@ export const WordIllustration: React.FC<WordIllustrationProps> = ({
     }
   };
 
+  const [imgFailed, setImgFailed] = useState(false);
+  const imgSrc = WORD_ILLUSTRATION_FILES[illustrationId];
+
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-      <svg viewBox="0 0 120 110" className={sizeClass} aria-label={`Ilustração da palavra ${word}`}>
-        {renderArt()}
-      </svg>
+      {imgSrc && !imgFailed ? (
+        <img
+          src={imgSrc}
+          alt={`Ilustração da palavra ${word}`}
+          loading="lazy"
+          draggable={false}
+          onError={() => setImgFailed(true)}
+          className={`${sizeClass} object-contain`}
+        />
+      ) : (
+        <svg viewBox="0 0 120 110" className={sizeClass} aria-label={`Ilustração da palavra ${word}`}>
+          {renderArt()}
+        </svg>
+      )}
     </div>
   );
 };
