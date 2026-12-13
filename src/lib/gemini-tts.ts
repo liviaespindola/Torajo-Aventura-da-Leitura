@@ -70,9 +70,9 @@ const CHARACTER_VOICE_PROFILES: Record<TorajoCharacterId, CharacterVoiceProfile>
       'Voz curiosa, esperta e amigável com personalidade de detetive atento (pt-BR), dicção clara, firme e encorajadora',
   },
   linn: {
-    voiceName: 'Zephyr',
+    voiceName: 'Puck',
     personaStyle:
-      'Voz feminina suave, acolhedora, delicada e pausada (pt-BR), transmitindo calma e carinho para a criança, sem pressa',
+      'Voz jovem masculina suave, acolhedora e pausada (pt-BR), transmitindo calma e carinho para a criança, sem pressa',
   },
   azedo: {
     voiceName: 'Charon',
