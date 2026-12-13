@@ -3,6 +3,7 @@ import { syllabifyPtBr } from '../lib/ptbrSyllabifier.ts';
 import type { TorajoCharacterId, WordItem } from '../types/pedagogy.ts';
 import {
   buildCharacterAudioKey,
+  buildPhraseAudioKey,
   buildWordAudioKey,
   getCustomAudioUrl,
   resolveSyllableWavUrl,
@@ -393,10 +394,9 @@ class AudioEngine {
 
     // Regra estrita para sílabas: caso não possua arquivo WAV enviado, NÃO inventar pronúncia.
     if (params.mode === 'syllable' && this.status.strictSyllableWavOnly) {
-      const cleanSyl = params.text.trim().toUpperCase();
       this.emitStatus({
         lastEngineUsed: 'missing-wav',
-        ptBrNotice: `A sílaba "${cleanSyl}" não possui arquivo WAV enviado. Pronúncia não inventada — envie o arquivo .wav na tela Conferência.`,
+        ptBrNotice: null,
       });
       await this.wait(360, gen);
       return { playedFromWav: false };
@@ -426,7 +426,7 @@ class AudioEngine {
         hasCustomCharacterVoices: false,
         lastEngineUsed: 'voice-unavailable',
         ptBrNotice:
-          'A voz do personagem não pôde ser reproduzida agora (verifique a conexão ou os arquivos WAV na aba Conferência). Nenhuma voz robótica substituta foi usada.',
+          'Vamos tentar ouvir de novo daqui a pouquinho.',
       });
       return { playedFromWav: false };
     }
@@ -621,6 +621,25 @@ class AudioEngine {
         );
       }
     }, interrupt);
+  }
+
+  /** Toca uma frase/instrução gravada pela família; sem gravação, usa a voz do personagem. */
+  public playRecordedPhrase(phraseId: string, fallbackText: string): Promise<void> {
+    return this.enqueue(async (gen) => {
+      const url = await getCustomAudioUrl(buildPhraseAudioKey(phraseId));
+      if (url && gen === this.queueGeneration) {
+        try {
+          await this.playAudioSrc(url, false, gen);
+          return;
+        } catch {
+          /* segue para a voz do personagem */
+        }
+      }
+      await this.runClip(
+        { text: fallbackText, mode: 'prompt', context: 'instruction', slow: false, characterId: 'torajo' },
+        gen,
+      );
+    }, true);
   }
 
   public playPrompt(sentence: string, opts?: PlayPromptOptions): Promise<void> {

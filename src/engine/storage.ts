@@ -19,16 +19,23 @@ export function getDefaultAppState(): AppState {
     mastery: createInitialMastery(),
     collectedWords: {},
     unlockedMedals: [],
-    unlockedPatterns: ['NH'],
+    unlockedPatterns: ['VOGAIS'],
     stars: 0,
     coins: 30,
     ownedShopItems: ['item-claquete'],
     equippedShopItemId: 'item-claquete',
     claimedMissions: [],
     sessions: [],
-    activePatternId: 'NH',
+    activePatternId: 'VOGAIS',
     lastSavedAt: new Date().toISOString(),
   };
+}
+
+function migrateUnlockedPatterns(saved: unknown): AppState['unlockedPatterns'] {
+  const list = Array.isArray(saved) ? (saved as AppState['unlockedPatterns']) : [];
+  const result = new Set<AppState['unlockedPatterns'][number]>(['VOGAIS', ...list]);
+  if (list.some((p) => p !== 'VOGAIS' && p !== 'MLV')) result.add('MLV');
+  return Array.from(result);
 }
 
 export function loadAppState(): AppState {
@@ -49,10 +56,9 @@ export function loadAppState(): AppState {
         ...createInitialMastery(),
         ...(parsed.mastery || {}),
       },
-      unlockedPatterns:
-        Array.isArray(parsed.unlockedPatterns) && parsed.unlockedPatterns.length > 0
-          ? parsed.unlockedPatterns
-          : ['NH'],
+      // Migração etapa 1: mantém tudo que já estava desbloqueado e acrescenta
+      // as novas fases iniciais. Quem já tinha NH+ também ganha MLV.
+      unlockedPatterns: migrateUnlockedPatterns(parsed.unlockedPatterns),
       coins: typeof parsed.coins === 'number' ? parsed.coins : 30,
       ownedShopItems:
         Array.isArray(parsed.ownedShopItems) && parsed.ownedShopItems.length > 0

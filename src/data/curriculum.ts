@@ -7,6 +7,28 @@ import type { ContrastivePair, PatternModule, SyllablePatternId, WordItem } from
  */
 export const PATTERN_MODULES: PatternModule[] = [
   {
+    id: 'VOGAIS',
+    label: 'Vogais',
+    category: 'simples',
+    availableInMvp: true,
+    hostCharacter: 'torajo',
+    exampleSyllables: ['A', 'E', 'I', 'O', 'U', 'AI', 'OI', 'EU', 'AU', 'UI'],
+    phoneticExplanation: 'As vogais são A, E, I, O, U. Juntinhas, elas fazem AI, OI, EU, AU e UI!',
+    alternativeExplanation: 'Ouça devagar: A... E... I... O... U... Agora duas juntinhas: A-I, AI!',
+    order: 1,
+  },
+  {
+    id: 'MLV',
+    label: 'Sílabas com M, L e V',
+    category: 'simples',
+    availableInMvp: true,
+    hostCharacter: 'zulmi',
+    exampleSyllables: ['MA', 'ME', 'MI', 'MO', 'MU', 'LA', 'LE', 'LI', 'LO', 'LU', 'VA', 'VE', 'VI', 'VO', 'VU'],
+    phoneticExplanation: 'O M, o L e o V abraçam as vogais: MA, LA, VA. Juntando duas sílabas, nasce uma palavra: MA-LA!',
+    alternativeExplanation: 'Fale a primeira sílaba devagar, depois a segunda, e junte as duas: MA... LA... MALA!',
+    order: 2,
+  },
+  {
     id: 'NH',
     label: 'Dígrafo NH',
     category: 'digrafo',
@@ -17,7 +39,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'Quando o N e o H ficam juntinhos, eles formam um único som macio que vibra pelo nariz, como em NI-NHO e GA-LI-NHA.',
     alternativeExplanation:
       'Dica: fale NA e depois sinta a língua subir devagar no céu da boca para fazer NHA. N e H trabalham juntos!',
-    order: 1,
+    order: 3,
   },
   {
     id: 'LH',
@@ -30,7 +52,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'Quando o L dá as mãos ao H, o som fica cheio e suave, como em FO-LHA, BO-LHA e CO-E-LHO.',
     alternativeExplanation:
       'Compare LA (como em BOLA) com LHA (como em BOLHA). O H muda a forma como a língua encosta no alto da boca!',
-    order: 2,
+    order: 4,
   },
   {
     id: 'CH',
@@ -43,7 +65,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'O C junto do H faz o som de "shhhh", parecido com a chuva caindo devagar: CHU-VA, CHA-VE, MO-CHI-LA.',
     alternativeExplanation:
       'O C sozinho em CA tem som firme. Quando o H entra depois dele, nasce o som suave de CH em BO-LA-CHA.',
-    order: 3,
+    order: 5,
   },
   {
     id: 'BR',
@@ -56,7 +78,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'Em BR, o B e o R falam bem pertinho antes da vogal: B + R + A = BRA, como em BRA-ÇO e ZE-BRA.',
     alternativeExplanation:
       'Olhe a ordem das letras! B-R-A começa com B e vibra no R (BRA). Já B-A-R tem a vogal A no meio (BAR).',
-    order: 4,
+    order: 6,
   },
   {
     id: 'PR',
@@ -69,7 +91,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'No PR, os lábios fazem o som de P e o R entra logo em seguida: PRA-TO, PRA-IA, PRI-MA, PRIN-CE-SA.',
     alternativeExplanation:
       'Leia devagar em câmera lenta: P... R... A = PRA! O R vem antes da vogal para dar força ao som.',
-    order: 5,
+    order: 7,
   },
   {
     id: 'TR',
@@ -82,7 +104,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'Em TR, a ponta da língua toca no T e desliza direto para o R: TRE-VO, TRI-LHA, LE-TRA.',
     alternativeExplanation:
       'Compare T-R-A (TRA) com T-A-R (TAR). Em TR, as duas consoantes ficam juntas antes da vogal!',
-    order: 6,
+    order: 8,
   },
   {
     id: 'ÃO',
@@ -95,7 +117,7 @@ export const PATTERN_MODULES: PatternModule[] = [
       'Quando o A ganha o til (~) junto com o O, nasce o som nasal ÃO que sai suave pelo nariz, como em PÃO, MÃO, BA-LÃO e LI-MÃO!',
     alternativeExplanation:
       'Aperte de leve o nariz só para sentir a vibração: em ÃO o som sobe pelo nariz (não é AO nem AN)!',
-    order: 7,
+    order: 9,
   },
   // Biblioteca completa estruturada para progressão contínua
   {
@@ -107,7 +129,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['RRA', 'RRE', 'RRI', 'RRO', 'RRU'],
     phoneticExplanation: 'Dois Rs entre vogais fazem som forte, como em CAR-RO e CA-CHOR-RO.',
     alternativeExplanation: 'Um R no meio da palavra é brando; dois Rs juntos ficam bem fortes.',
-    order: 8,
+    order: 10,
   },
   {
     id: 'SS',
@@ -118,7 +140,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['SSA', 'SSE', 'SSI', 'SSO', 'SSU'],
     phoneticExplanation: 'Dois Ss entre vogais mantêm o som de S, como em PAS-SA-RI-NHO.',
     alternativeExplanation: 'Um S entre vogais soa como Z; dois Ss guardam o som de S.',
-    order: 9,
+    order: 11,
   },
   {
     id: 'CR',
@@ -129,7 +151,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['CRA', 'CRE', 'CRI', 'CRO', 'CRU'],
     phoneticExplanation: 'C e R juntos antes da vogal, como em CRA-VO e CRI-AN-ÇA.',
     alternativeExplanation: '',
-    order: 10,
+    order: 12,
   },
   {
     id: 'DR',
@@ -140,7 +162,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['DRA', 'DRE', 'DRI', 'DRO', 'DRU'],
     phoneticExplanation: 'D e R juntos antes da vogal, como em PE-DRA e QUA-DRO.',
     alternativeExplanation: '',
-    order: 11,
+    order: 13,
   },
   {
     id: 'FR',
@@ -151,7 +173,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['FRA', 'FRE', 'FRI', 'FRO', 'FRU'],
     phoneticExplanation: 'F e R juntos antes da vogal, como em FRU-TA e FRES-CO.',
     alternativeExplanation: '',
-    order: 12,
+    order: 14,
   },
   {
     id: 'GR',
@@ -162,7 +184,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['GRA', 'GRE', 'GRI', 'GRO', 'GRU'],
     phoneticExplanation: 'G e R juntos antes da vogal, como em GRA-MA e A-LE-GRE.',
     alternativeExplanation: '',
-    order: 13,
+    order: 15,
   },
   {
     id: 'VR',
@@ -173,7 +195,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['VRA', 'VRE', 'VRI', 'VRO', 'VRU'],
     phoneticExplanation: 'V e R juntos antes da vogal, como em LI-VRO e PA-LA-VRA.',
     alternativeExplanation: '',
-    order: 14,
+    order: 16,
   },
   {
     id: 'BL',
@@ -184,7 +206,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['BLA', 'BLE', 'BLI', 'BLO', 'BLU'],
     phoneticExplanation: 'B e L juntos antes da vogal, como em BLU-SA e BI-BLI-O-TE-CA.',
     alternativeExplanation: '',
-    order: 15,
+    order: 17,
   },
   {
     id: 'CL',
@@ -195,7 +217,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['CLA', 'CLE', 'CLI', 'CLO', 'CLU'],
     phoneticExplanation: 'C e L juntos antes da vogal, como em CLA-RA e BI-CI-CLE-TA.',
     alternativeExplanation: '',
-    order: 16,
+    order: 18,
   },
   {
     id: 'FL',
@@ -206,7 +228,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['FLA', 'FLE', 'FLI', 'FLO', 'FLU'],
     phoneticExplanation: 'F e L juntos antes da vogal, como em FLOR e FLO-RES-TA.',
     alternativeExplanation: '',
-    order: 17,
+    order: 19,
   },
   {
     id: 'GL',
@@ -217,7 +239,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['GLA', 'GLE', 'GLI', 'GLO', 'GLU'],
     phoneticExplanation: 'G e L juntos antes da vogal, como em GLO-BO.',
     alternativeExplanation: '',
-    order: 18,
+    order: 20,
   },
   {
     id: 'PL',
@@ -228,7 +250,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['PLA', 'PLE', 'PLI', 'PLO', 'PLU'],
     phoneticExplanation: 'P e L juntos antes da vogal, como em PLAN-TA e PLU-MA.',
     alternativeExplanation: '',
-    order: 19,
+    order: 21,
   },
   {
     id: 'AR-UR',
@@ -239,7 +261,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AR', 'ER', 'IR', 'OR', 'UR'],
     phoneticExplanation: 'Vogal seguida de R no fim da sílaba, como em JAR-DIM, BAR-CO e FLOR.',
     alternativeExplanation: '',
-    order: 20,
+    order: 22,
   },
   {
     id: 'AL-UL',
@@ -250,7 +272,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AL', 'EL', 'IL', 'OL', 'UL'],
     phoneticExplanation: 'Vogal seguida de L no fim da sílaba, como em SOL, A-ZUL e PA-PEL.',
     alternativeExplanation: '',
-    order: 21,
+    order: 23,
   },
   {
     id: 'AN-UN',
@@ -261,7 +283,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AN', 'EN', 'IN', 'ON', 'UN'],
     phoneticExplanation: 'Vogal nasalizada com N no fim da sílaba, como em PLAN-TA e PON-TE.',
     alternativeExplanation: '',
-    order: 22,
+    order: 24,
   },
   {
     id: 'AM-UM',
@@ -272,7 +294,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AM', 'EM', 'IM', 'OM', 'UM'],
     phoneticExplanation: 'Vogal nasalizada com M no fim da sílaba, como em CAM-PO e NU-VEM.',
     alternativeExplanation: '',
-    order: 23,
+    order: 25,
   },
 ];
 
@@ -379,6 +401,20 @@ export const CONTRASTIVE_PAIRS: ContrastivePair[] = [
 ];
 
 export const WORDS_CATALOG: WordItem[] = [
+  // Etapa 1 — palavras só com vogais e sílabas M/L/V
+  { id: 'mala', word: 'MALA', syllables: ['MA', 'LA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'MA', illustrationId: 'mala', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'A MALA é da VOVÓ.', difficulty: 1 },
+  { id: 'mola', word: 'MOLA', syllables: ['MO', 'LA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'MO', illustrationId: 'mola', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'A MOLA pula, pula!', difficulty: 1 },
+  { id: 'lama', word: 'LAMA', syllables: ['LA', 'MA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'LA', illustrationId: 'lama', worldAffinity: ['universo-torajo', 'mundo-capivaras'], tags: ['natureza'], friendlySentence: 'A capivara ama a LAMA.', difficulty: 1 },
+  { id: 'mula', word: 'MULA', syllables: ['MU', 'LA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'MU', illustrationId: 'mula', worldAffinity: ['universo-torajo'], tags: ['natureza'], friendlySentence: 'A MULA viu a LUA.', difficulty: 1 },
+  { id: 'lua', word: 'LUA', syllables: ['LU', 'A'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'LU', illustrationId: 'lua', worldAffinity: ['universo-torajo'], tags: ['natureza'], friendlySentence: 'A LUA é linda.', difficulty: 1 },
+  { id: 'luva', word: 'LUVA', syllables: ['LU', 'VA'], targetPattern: 'MLV', targetSyllableIndex: 1, highlightCluster: 'VA', illustrationId: 'luva', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'A LUVA é da VOVÓ.', difficulty: 1 },
+  { id: 'lima', word: 'LIMA', syllables: ['LI', 'MA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'LI', illustrationId: 'lima', worldAffinity: ['universo-torajo'], tags: ['alimentos'], friendlySentence: 'A LIMA é boa.', difficulty: 1 },
+  { id: 'uva', word: 'UVA', syllables: ['U', 'VA'], targetPattern: 'MLV', targetSyllableIndex: 1, highlightCluster: 'VA', illustrationId: 'uva', worldAffinity: ['universo-torajo'], tags: ['alimentos'], friendlySentence: 'VOVÓ VIU A UVA.', difficulty: 1 },
+  { id: 'ovo', word: 'OVO', syllables: ['O', 'VO'], targetPattern: 'MLV', targetSyllableIndex: 1, highlightCluster: 'VO', illustrationId: 'ovo', worldAffinity: ['universo-torajo'], tags: ['alimentos'], friendlySentence: 'O OVO é da galinha.', difficulty: 1 },
+  { id: 'vila', word: 'VILA', syllables: ['VI', 'LA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'VI', illustrationId: 'vila', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'EU VI A VILA.', difficulty: 1 },
+  { id: 'vela', word: 'VELA', syllables: ['VE', 'LA'], targetPattern: 'MLV', targetSyllableIndex: 0, highlightCluster: 'VE', illustrationId: 'vela', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'A VELA ilumina a VILA.', difficulty: 1 },
+  { id: 'vovo', word: 'VOVÓ', syllables: ['VO', 'VÓ'], targetPattern: 'MLV', targetSyllableIndex: 1, highlightCluster: 'VÓ', illustrationId: 'vovo', worldAffinity: ['universo-torajo'], tags: ['cotidiano'], friendlySentence: 'EU AMO A VOVÓ.', difficulty: 1 },
+
   // Sílabas simples (base conhecida para revisão e avaliação)
   {
     id: 'capivara',
@@ -1005,6 +1041,8 @@ export interface PlacementQuestion {
 }
 
 export const PLACEMENT_ITEMS: PlacementQuestion[] = [
+  { id: 'plc-vogais', prompt: 'Ouça e toque na vogal que você ouviu:', syllables: ['A'], targetPattern: 'VOGAIS', correctWord: 'A', options: ['A', 'E', 'O'] },
+  { id: 'plc-mlv', prompt: 'Ouça e toque na palavra que você ouviu:', syllables: ['MA', 'LA'], targetPattern: 'MLV', correctWord: 'MALA', options: ['MALA', 'LAMA', 'MULA'] },
   {
     id: 'plc-1',
     prompt: 'Ouça a palavra e toque na escrita correta (sílabas simples):',
@@ -1053,4 +1091,6 @@ export const PLACEMENT_ITEMS: PlacementQuestion[] = [
     correctWord: 'LETRA',
     options: ['LATA', 'LETRA', 'PRIMA'],
   },
+  { id: 'plc-pr', prompt: 'Qual palavra tem o encontro PR como em PRA-TO?', syllables: ['PRA', 'TO'], targetPattern: 'PR', correctWord: 'PRATO', options: ['PRATO', 'PATO', 'TREVO'] },
+  { id: 'plc-ao', prompt: 'Qual palavra tem o som de ÃO como em PÃO?', syllables: ['PÃO'], targetPattern: 'ÃO', correctWord: 'PÃO', options: ['PÃO', 'PATO', 'MÃO'] },
 ];

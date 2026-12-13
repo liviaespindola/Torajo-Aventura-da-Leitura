@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Play, Volume2 } from 'lucide-react';
 import { PLACEMENT_ITEMS } from '../data/curriculum.ts';
 import { audioEngine } from '../engine/audioEngine.ts';
 import { soundFx } from '../engine/soundFx.ts';
 import type { SyllablePatternId, TorajoCharacterId, WorldId } from '../types/pedagogy.ts';
-import { CharacterCompanion } from './CharacterCompanion.tsx';
 
 interface AssessmentFlowProps {
   worldId: WorldId;
@@ -13,118 +12,109 @@ interface AssessmentFlowProps {
   onSkip: () => void;
 }
 
-export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({
-  worldId,
-  customAssets,
-  onComplete,
-  onSkip,
-}) => {
-  const [index, setIndex] = useState(0);
-  const [hitsByPattern, setHitsByPattern] = useState<Record<string, boolean>>({});
+function shuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
-  const item = PLACEMENT_ITEMS[index];
+/**
+ * Verificação inicial curta e falada, em ordem: vogais → M/L/V → NH → LH → CH
+ * → BR → PR → TR → ÃO. Para no primeiro erro (sem pular fases): a fase
+ * recomendada é a primeira que a criança ainda não domina.
+ */
+export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({ onComplete }) => {
+  const [started, setStarted] = useState(false);
+  const [index, setIndex] = useState(0);
+  const orderedItems = useMemo(() => {
+    const order: SyllablePatternId[] = ['VOGAIS', 'MLV', 'NH', 'LH', 'CH', 'BR', 'PR', 'TR', 'ÃO'];
+    return order
+      .map((pid) => PLACEMENT_ITEMS.find((i) => i.targetPattern === pid))
+      .filter((i): i is (typeof PLACEMENT_ITEMS)[number] => Boolean(i));
+  }, []);
+  const item = orderedItems[index];
+  const options = useMemo(() => shuffle(item.options), [item]);
+
+  const speakItem = () => {
+    void audioEngine
+      .playRecordedPhrase('instrucao-encontrar', 'Ouça o som e toque na peça certa.')
+      .then(() =>
+        audioEngine.speakWithCharacterVoice({
+          characterId: 'torajo',
+          text: item.correctWord,
+          context: 'word',
+          voiceConfig: {
+            wordId: item.correctWord.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+            slow: true,
+          },
+        }),
+      );
+  };
 
   const handleAnswer = (chosen: string) => {
-    const ok = chosen === item.correctWord;
-    if (ok) {
-      soundFx.playSuccessChime();
-    } else {
+    if (chosen !== item.correctWord) {
       soundFx.playGentleTryAgain();
+      onComplete(item.targetPattern);
+      return;
     }
-    const nextHits = { ...hitsByPattern, [item.targetPattern]: ok };
-    setHitsByPattern(nextHits);
-
-    if (index + 1 < PLACEMENT_ITEMS.length) {
+    soundFx.playSuccessChime();
+    if (index + 1 < orderedItems.length) {
       setIndex(index + 1);
+      window.setTimeout(speakItem, 600);
     } else {
-      let recommended: SyllablePatternId = 'NH';
-      if (nextHits['NH'] && !nextHits['LH']) recommended = 'LH';
-      else if (nextHits['NH'] && nextHits['LH'] && !nextHits['CH']) recommended = 'CH';
-      else if (nextHits['NH'] && nextHits['LH'] && nextHits['CH'] && !nextHits['BR']) recommended = 'BR';
-      else if (nextHits['NH'] && nextHits['LH'] && nextHits['CH'] && nextHits['BR'] && !nextHits['TR'])
-        recommended = 'TR';
-      else if (nextHits['NH'] && nextHits['LH'] && nextHits['CH'] && nextHits['BR'] && nextHits['TR'])
-        recommended = 'ÃO';
-      onComplete(recommended);
+      onComplete('ÃO');
     }
   };
 
+  if (!started) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col items-center gap-6 p-6 text-center">
+        <div className="text-8xl" aria-hidden>🦜</div>
+        <button
+          type="button"
+          onClick={() => {
+            setStarted(true);
+            window.setTimeout(speakItem, 300);
+          }}
+          className="flex min-h-[88px] w-full max-w-sm items-center justify-center gap-3 rounded-3xl border-b-8 border-emerald-700 bg-emerald-500 px-8 text-3xl font-black text-white active:translate-y-1"
+        >
+          <Play className="h-10 w-10 fill-current" /> JOGAR
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4">
-      <CharacterCompanion
-        worldId={worldId}
-        characterId={worldId === 'universo-torajo' ? 'torajo' : undefined}
-        customAssets={customAssets}
-        message="Bora fazer um teste rapidinho e super leve de 6 perguntinhas para eu preparar a melhor fase para você!"
-      />
-
-      <div className="rounded-3xl border-2 border-emerald-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between gap-4 text-xs font-extrabold text-slate-500">
-          <span className="tabular-nums">
-            Descoberta inicial · Passo {index + 1} de {PLACEMENT_ITEMS.length}
-          </span>
-          <button
-            type="button"
-            onClick={onSkip}
-            className="min-h-[40px] px-2 font-extrabold text-emerald-700 underline-offset-4 hover:underline whitespace-nowrap shrink-0"
-          >
-            Começar direto
-          </button>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-black text-slate-900">{item.prompt}</h2>
-          <button
-            type="button"
-            onClick={() =>
-              audioEngine.speakWithCharacterVoice({
-                characterId: 'torajo',
-                text: item.prompt,
-                context: 'question',
-                voiceConfig: { interrupt: true },
-              })
-            }
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-900 hover:bg-emerald-100"
-          >
-            <Volume2 className="h-4 w-4" />
-            Ouvir pergunta
-          </button>
-        </div>
-
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={() =>
-              audioEngine.speakWithCharacterVoice({
-                characterId: 'torajo',
-                text: item.correctWord,
-                context: 'word',
-                voiceConfig: {
-                  wordId: item.correctWord.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
-                  slow: true,
-                  interrupt: true,
-                },
-              })
-            }
-            className="inline-flex min-h-[50px] items-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-2.5 text-base font-extrabold text-white transition-all hover:bg-sky-600 active:translate-y-0.5 active:border-b-2"
-          >
-            <Volume2 className="h-5 w-5" />
-            Ouvir a palavra
-          </button>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {item.options.map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => handleAnswer(opt)}
-              className="min-h-[64px] rounded-2xl border-2 border-slate-200 border-b-4 bg-slate-50 px-4 py-3 text-xl font-black tracking-wide text-slate-900 transition-all hover:border-emerald-400 hover:bg-emerald-50 active:translate-y-0.5 active:border-b-2"
-            >
-              {opt}
-            </button>
+    <div className="mx-auto max-w-xl space-y-6 p-4">
+      <div className="flex items-center justify-between">
+        <div className="flex gap-1.5" aria-hidden>
+          {orderedItems.map((_, i) => (
+            <span key={i} className={`h-3.5 w-3.5 rounded-full ${i <= index ? 'bg-emerald-500' : 'bg-slate-200'}`} />
           ))}
         </div>
+        <button
+          type="button"
+          onClick={speakItem}
+          aria-label="Ouvir de novo"
+          className="flex min-h-[72px] min-w-[72px] items-center justify-center rounded-full border-b-8 border-sky-700 bg-sky-500 text-white"
+        >
+          <Volume2 className="h-10 w-10" />
+        </button>
+      </div>
+      <div className="grid grid-cols-1 gap-4">
+        {options.map((opt) => (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => handleAnswer(opt)}
+            className="min-h-[88px] rounded-3xl border-4 border-b-8 border-slate-200 bg-white px-6 text-4xl font-black tracking-wide text-slate-900 active:translate-y-1"
+          >
+            {opt}
+          </button>
+        ))}
       </div>
     </div>
   );

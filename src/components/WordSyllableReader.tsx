@@ -148,28 +148,13 @@ export const WordSyllableReader: React.FC<WordSyllableReaderProps> = ({
                     : 'text-amber-700'
                 }`}
               >
-                {hasWav ? (
-                  <>
-                    <CheckCircle2 className="h-3 w-3" /> WAV
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="h-3 w-3" /> Sem WAV
-                  </>
-                )}
+                {hasWav ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4 opacity-40" />}
               </span>
             </button>
           );
         })}
       </div>
 
-      {strictWav && missingWavsCount > 0 && (
-        <p className="text-[11px] font-bold text-amber-800">
-          {missingWavsCount}{' '}
-          {missingWavsCount === 1 ? 'sílaba ainda sem arquivo WAV' : 'sílabas ainda sem arquivo WAV'}{' '}
-          (pronúncia não inventada). Envie os arquivos .wav na aba Conferência.
-        </p>
-      )}
     </div>
   );
 };

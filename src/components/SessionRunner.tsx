@@ -71,13 +71,24 @@ interface SessionRunnerProps {
 
 type Stage = 'review' | 'explain' | 'contrast' | 'blend' | 'novel' | 'done';
 
-function shuffleStable<T>(items: T[], seed: string): T[] {
+function shuffleRandom<T>(items: T[]): T[] {
   const arr = [...items];
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = (seed.charCodeAt(i % seed.length) + i) % (i + 1);
+    const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
+}
+
+/** Embaralha garantindo que as peças nunca comecem já na ordem certa. */
+function shufflePieces<T extends { originalIdx: number }>(items: T[]): T[] {
+  if (items.length < 2) return [...items];
+  let out = shuffleRandom(items);
+  let guard = 0;
+  const isIdentity = (list: T[]) => list.every((item, i) => item.originalIdx === i);
+  while (isIdentity(out) && guard++ < 20) out = shuffleRandom(items);
+  if (isIdentity(out)) [out[0], out[1]] = [out[1], out[0]];
+  return out;
 }
 
 function normalizeWordId(word: string): string {
@@ -129,6 +140,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
   const [novelRevealed, setNovelRevealed] = useState(false);
   const [novelConfirmed, setNovelConfirmed] = useState(false);
   const [completedWords, setCompletedWords] = useState<string[]>([]);
+  const [sessionErrors, setSessionErrors] = useState(0);
   const [sessionCoinsEarned, setSessionCoinsEarned] = useState(0);
   const [coinPopup, setCoinPopup] = useState<{ id: number; amount: number } | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<{
@@ -178,9 +190,24 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
   const sequentialNextModule =
     PATTERN_MODULES.find((m) => m.id === sequentialNextId) ?? PATTERN_MODULES[0];
 
+  const contrastTargetWord = useMemo(
+    () => (Math.random() < 0.5 ? contrastivePair.simpleWord : contrastivePair.complexWord),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [contrastivePair.id],
+  );
+  const contrastOptions = useMemo(
+    () => shuffleRandom([contrastivePair.simpleWord, contrastivePair.complexWord]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [contrastivePair.id],
+  );
+  const contrastTargetSyllable =
+    contrastTargetWord === contrastivePair.complexWord
+      ? contrastivePair.complexSyllable
+      : contrastivePair.simpleSyllable;
+
   const shuffledSyllables = useMemo(() => {
     const tagged = activeWord.syllables.map((syl, idx) => ({ syl, originalIdx: idx }));
-    return shuffleStable(tagged, activeWord.id + plan.patternId);
+    return shufflePieces(tagged);
   }, [activeWord, plan.patternId]);
 
   const showFeedback = (type: 'success' | 'retry', text: string) => {
@@ -231,7 +258,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
       worldId,
       durationSeconds,
       wordsCompleted: completedWords,
-      starsEarned: 3,
+      starsEarned: sessionErrors === 0 ? 3 : sessionErrors <= 2 ? 2 : 1,
       coinsEarned: sessionCoinsEarned + 20,
     });
 
@@ -247,6 +274,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
     plan.patternId,
     worldId,
     completedWords,
+    sessionErrors,
     sessionCoinsEarned,
     onSessionAchieved,
     patternModule.hostCharacter,
@@ -303,6 +331,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
         triggerHitFeedback();
       }
     } else {
+      setSessionErrors((e) => e + 1);
       const nextAttempt = attemptCount + 1;
       setAttemptCount(nextAttempt);
       const nextHint = calculateHintLevel(nextAttempt, mastery?.consecutiveErrors ?? 0);
@@ -324,14 +353,24 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
         );
       }
 
-      // Repete o som correto na fila sequencial
-      audioEngine.playSyllable(expectedSyl, {
+      // Toca o som escolhido e depois o esperado, na fila sequencial.
+      void audioEngine
+        .playSyllable(pickedSyl, {
+          wordContext: activeWord.word,
+          wordId: activeWord.id,
+          syllableIndex: originalIdx,
+          characterId: patternModule.hostCharacter,
+          audioUrl: activeWord.syllableAudioUrls?.[originalIdx],
+        })
+        .then(() =>
+          audioEngine.playSyllable(expectedSyl, {
         wordContext: activeWord.word,
         wordId: activeWord.id,
         syllableIndex: expectedIdx,
         characterId: patternModule.hostCharacter,
-        audioUrl: activeWord.syllableAudioUrls?.[expectedIdx],
-      });
+            audioUrl: activeWord.syllableAudioUrls?.[expectedIdx],
+          }),
+        );
     }
   };
 
@@ -546,10 +585,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
                   className="flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-emerald-300 border-b-4 bg-emerald-50 p-3 text-2xl font-black text-emerald-950 transition-all hover:bg-emerald-100 active:translate-y-0.5 active:border-b-2"
                 >
                   <span>{syl}</span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-800">
-                    <Volume2 className="h-3.5 w-3.5" />
-                    {hasWav ? 'WAV' : 'Sem WAV'}
-                  </span>
+                  <Volume2 className={`h-5 w-5 ${hasWav ? 'text-emerald-700' : 'text-slate-300'}`} />
                 </button>
               );
             })}
@@ -620,10 +656,10 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
               onClick={() =>
                 audioEngine.speakWithCharacterVoice({
                   characterId: patternModule.hostCharacter,
-                  text: contrastivePair.complexWord,
+                  text: contrastTargetWord,
                   context: 'word',
                   voiceConfig: {
-                    wordId: normalizeWordId(contrastivePair.complexWord),
+                    wordId: normalizeWordId(contrastTargetWord),
                     slow: true,
                     interrupt: true,
                   },
@@ -653,8 +689,8 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {[contrastivePair.simpleWord, contrastivePair.complexWord].map((optionWord) => {
-              const isTarget = optionWord === contrastivePair.complexWord;
+            {contrastOptions.map((optionWord) => {
+              const isTarget = optionWord === contrastTargetWord;
               return (
                 <button
                   key={optionWord}
@@ -665,28 +701,38 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
                         grantCoins(10);
                       }
                       triggerHitFeedback(
-                        `${contrastivePair.complexWord} tem ${contrastivePair.complexSyllable}!`,
+                        `${contrastTargetWord} tem ${contrastTargetSyllable}!`,
                       );
                       setContrastSolved(true);
                       setCompanionMsg(
-                        `Você acertou! ${contrastivePair.complexWord} tem ${contrastivePair.complexSyllable}!`,
+                        `Você acertou! ${contrastTargetWord} tem ${contrastTargetSyllable}!`,
                       );
-                      audioEngine.playWord(contrastivePair.complexWord, {
-                        wordId: normalizeWordId(contrastivePair.complexWord),
+                      audioEngine.playWord(contrastTargetWord, {
+                        wordId: normalizeWordId(contrastTargetWord),
                         characterId: patternModule.hostCharacter,
                       });
                       onRecordAttempt(plan.patternId, true, 0);
                     } else {
-                      triggerMissFeedback(`Ouça ${contrastivePair.complexSyllable}`);
+                      setSessionErrors((e) => e + 1);
+                      triggerMissFeedback(`Ouça ${contrastTargetSyllable}`);
                       setCompanionMsg(
-                        `Quase! Tente de novo — essa é ${contrastivePair.simpleWord}. Vamos ouvir procurando ${contrastivePair.complexSyllable}!`,
+                        `Quase! Essa é ${optionWord}. Agora ouça a que eu falei, procurando ${contrastTargetSyllable}!`,
                       );
                       onRecordAttempt(plan.patternId, false, 1, 'B');
-                      audioEngine.playWord(contrastivePair.complexWord, {
-                        wordId: normalizeWordId(contrastivePair.complexWord),
-                        characterId: patternModule.hostCharacter,
-                        slow: true,
-                      });
+                      // Toca primeiro o som escolhido e depois o esperado.
+                      void audioEngine
+                        .playWord(optionWord, {
+                          wordId: normalizeWordId(optionWord),
+                          characterId: patternModule.hostCharacter,
+                          slow: true,
+                        })
+                        .then(() =>
+                          audioEngine.playWord(contrastTargetWord, {
+                            wordId: normalizeWordId(contrastTargetWord),
+                            characterId: patternModule.hostCharacter,
+                            slow: true,
+                          }),
+                        );
                     }
                   }}
                   className={`min-h-[86px] rounded-3xl border-2 border-b-4 p-4 text-3xl font-black tracking-wide transition-all active:translate-y-0.5 active:border-b-2 ${

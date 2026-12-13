@@ -11,7 +11,7 @@ import type {
   WorldId,
 } from '../types/pedagogy.ts';
 
-export const MVP_PATTERNS: SyllablePatternId[] = ['NH', 'LH', 'CH', 'BR', 'PR', 'TR', 'ÃO'];
+export const MVP_PATTERNS: SyllablePatternId[] = ['VOGAIS', 'MLV', 'NH', 'LH', 'CH', 'BR', 'PR', 'TR', 'ÃO'];
 
 export function createInitialMastery(): Record<string, PatternMastery> {
   const map: Record<string, PatternMastery> = {};
@@ -26,6 +26,7 @@ export function createInitialMastery(): Record<string, PatternMastery> {
       hintsUsed: 0,
       errorCounts: { A: 0, B: 0, C: 0, D: 0, E: 0 },
       mastered: false,
+      independentDays: [],
       nextReviewAt: new Date().toISOString(),
     };
   }
@@ -49,7 +50,7 @@ export function getNextPatternToUnlock(
 
 export function getPatternsUpTo(targetPattern: SyllablePatternId): SyllablePatternId[] {
   const idx = MVP_PATTERNS.indexOf(targetPattern);
-  if (idx <= 0) return ['NH'];
+  if (idx <= 0) return [MVP_PATTERNS[0]];
   return MVP_PATTERNS.slice(0, idx + 1);
 }
 
@@ -113,7 +114,9 @@ export function calculateHintLevel(attemptInCurrentStep: number, consecutiveErro
 export function isPatternMastered(m: PatternMastery): boolean {
   if (m.attempts < 4) return false;
   const accuracy = m.correctAttempts / m.attempts;
-  return accuracy >= 0.8 && m.independentCorrect >= 3;
+  const distinctDays = new Set(m.independentDays ?? []).size;
+  // Domínio de verdade: acertos sem ajuda em sessões de dias diferentes.
+  return accuracy >= 0.8 && m.independentCorrect >= 3 && distinctDays >= 2;
 }
 
 export function recordPatternAttempt(
@@ -138,6 +141,8 @@ export function recordPatternAttempt(
     next.consecutiveErrors = 0;
     if (params.hintLevelUsed === 0) {
       next.independentCorrect += 1;
+      const day = now.toISOString().slice(0, 10);
+      next.independentDays = Array.from(new Set([...(current.independentDays ?? []), day]));
     } else {
       next.hintsUsed += 1;
     }
@@ -151,7 +156,7 @@ export function recordPatternAttempt(
     }
   }
 
-  next.mastered = isPatternMastered(next);
+  next.mastered = current.mastered || isPatternMastered(next);
 
   const hoursUntilNext = next.mastered ? 72 : params.success ? 24 : 6;
   next.nextReviewAt = new Date(now.getTime() + hoursUntilNext * 3600 * 1000).toISOString();
@@ -175,7 +180,7 @@ export function selectNextSessionPlan(
 ): SessionPlan {
   const now = Date.now();
   const unlockedPool =
-    state.unlockedPatterns && state.unlockedPatterns.length > 0 ? state.unlockedPatterns : ['NH'];
+    state.unlockedPatterns && state.unlockedPatterns.length > 0 ? state.unlockedPatterns : ['VOGAIS'];
   let targetPattern: SyllablePatternId = forcedPatternId ?? state.activePatternId;
 
   if (!forcedPatternId) {
@@ -187,7 +192,7 @@ export function selectNextSessionPlan(
     const unmastered = MVP_PATTERNS.find(
       (pid) => unlockedPool.includes(pid) && !state.mastery[pid]?.mastered,
     );
-    targetPattern = duePattern ?? unmastered ?? state.activePatternId ?? 'NH';
+    targetPattern = duePattern ?? unmastered ?? state.activePatternId ?? 'VOGAIS';
   }
 
   const patternWords = WORDS_CATALOG.filter((w) => w.targetPattern === targetPattern);

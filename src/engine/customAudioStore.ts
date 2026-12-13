@@ -5,7 +5,7 @@ const DB_NAME = 'torajo_custom_audio_v1';
 const STORE_NAME = 'audio_clips';
 const DB_VERSION = 1;
 
-export type CustomAudioScope = 'syllable' | 'syllable-ref' | 'word' | 'character';
+export type CustomAudioScope = 'syllable' | 'syllable-ref' | 'word' | 'character' | 'phrase';
 
 export function buildSyllableAudioKey(wordId: string, syllableIndex: number): string {
   return `syllable:${wordId.trim().toLowerCase()}:${syllableIndex}`;
@@ -17,6 +17,10 @@ export function buildSyllableRefAudioKey(syllable: string): string {
 
 export function buildWordAudioKey(wordId: string): string {
   return `word:${wordId.trim().toLowerCase()}`;
+}
+
+export function buildPhraseAudioKey(phraseId: string): string {
+  return `phrase:${phraseId.trim().toLowerCase()}`;
 }
 
 export function buildCharacterAudioKey(characterId: string): string {

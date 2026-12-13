@@ -24,6 +24,8 @@ export type PatternCategory =
 
 export type SyllablePatternId =
   | 'SIMPLES'
+  | 'VOGAIS'
+  | 'MLV'
   | 'NH'
   | 'LH'
   | 'CH'
@@ -111,6 +113,8 @@ export interface PatternMastery {
   hintsUsed: number;
   errorCounts: Record<ErrorProfile, number>;
   mastered: boolean;
+  /** Dias (AAAA-MM-DD) com acerto sem ajuda — domínio exige dias diferentes. */
+  independentDays?: string[];
   nextReviewAt: string;
   lastPracticedAt?: string;
 }
