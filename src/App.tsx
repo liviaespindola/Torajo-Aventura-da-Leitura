@@ -165,7 +165,6 @@ export function App() {
     mvpModules.find((m) => unlockedSet.has(m.id) && !appState.mastery[m.id]?.mastered) ??
     mvpModules.find((m) => m.id === appState.activePatternId) ??
     mvpModules[0];
-  const currentGuide = TORAJO_CAST[currentPhaseMod.hostCharacter];
   const masteredCount = mvpModules.filter((m) => appState.mastery[m.id]?.mastered).length;
   const adventurePct = Math.round((unlockedSet.size / mvpModules.length) * 100);
 
@@ -494,7 +493,7 @@ export function App() {
             {/* Companheiro dando boas-vindas */}
             <CharacterCompanion
               worldId={selectedWorld}
-              characterId={selectedWorld === 'universo-torajo' ? homeCompanionChar : currentGuide.id}
+              characterId={selectedWorld === 'universo-torajo' ? homeCompanionChar : undefined}
               customAssets={customAssets}
               message={homeCompanionMessage}
             />

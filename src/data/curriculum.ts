@@ -1,4 +1,10 @@
-import type { ContrastivePair, PatternModule, SyllablePatternId, WordItem } from '../types/pedagogy.ts';
+import type {
+  ContrastivePair,
+  PatternModule,
+  SyllablePatternId,
+  TorajoCharacterId,
+  WordItem,
+} from '../types/pedagogy.ts';
 
 /**
  * Biblioteca pedagógica organizada e separada da interface.
@@ -275,6 +281,16 @@ export const PATTERN_MODULES: PatternModule[] = [
     order: 23,
   },
 ];
+
+/** Guia (e voz) responsável por uma fase. Sem padrão silencioso: fase
+ * desconhecida é erro de dados, nunca a voz de outro personagem. */
+export function getPatternHostCharacter(patternId: SyllablePatternId): TorajoCharacterId {
+  const mod = PATTERN_MODULES.find((m) => m.id === patternId);
+  if (!mod) {
+    throw new Error(`Fase sem personagem guia registrado: ${patternId}`);
+  }
+  return mod.hostCharacter;
+}
 
 export const CONTRASTIVE_PAIRS: ContrastivePair[] = [
   {

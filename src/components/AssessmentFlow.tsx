@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { PLACEMENT_ITEMS } from '../data/curriculum.ts';
 import { audioEngine } from '../engine/audioEngine.ts';
+import { resolveWorldGuideVoiceId } from '../engine/characterVoices.ts';
 import { soundFx } from '../engine/soundFx.ts';
 import type { SyllablePatternId, TorajoCharacterId, WorldId } from '../types/pedagogy.ts';
 import { CharacterCompanion } from './CharacterCompanion.tsx';
@@ -23,6 +24,9 @@ export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({
   const [hitsByPattern, setHitsByPattern] = useState<Record<string, boolean>>({});
 
   const item = PLACEMENT_ITEMS[index];
+  // Quem narra a descoberta é o guia do mundo, com a própria voz em
+  // todas as perguntas e palavras (no Mundo Torajo, o Torajo).
+  const guideVoiceId = resolveWorldGuideVoiceId(worldId);
 
   const handleAnswer = (chosen: string) => {
     const ok = chosen === item.correctWord;
@@ -54,6 +58,7 @@ export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({
       <CharacterCompanion
         worldId={worldId}
         characterId={worldId === 'universo-torajo' ? 'torajo' : undefined}
+        voiceCharacterId={guideVoiceId}
         customAssets={customAssets}
         message="Bora fazer um teste rapidinho e super leve de 6 perguntinhas para eu preparar a melhor fase para você!"
       />
@@ -78,7 +83,7 @@ export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({
             type="button"
             onClick={() =>
               audioEngine.speakWithCharacterVoice({
-                characterId: 'torajo',
+                characterId: guideVoiceId,
                 text: item.prompt,
                 context: 'question',
                 voiceConfig: { interrupt: true },
@@ -96,7 +101,7 @@ export const AssessmentFlow: React.FC<AssessmentFlowProps> = ({
             type="button"
             onClick={() =>
               audioEngine.speakWithCharacterVoice({
-                characterId: 'torajo',
+                characterId: guideVoiceId,
                 text: item.correctWord,
                 context: 'word',
                 voiceConfig: {

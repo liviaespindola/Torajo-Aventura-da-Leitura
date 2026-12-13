@@ -1,6 +1,12 @@
 import { toPtBrAudioSyllable } from '../lib/ptbrPhonetics.ts';
 import { syllabifyPtBr } from '../lib/ptbrSyllabifier.ts';
-import type { TorajoCharacterId, WordItem } from '../types/pedagogy.ts';
+import type { WordItem } from '../types/pedagogy.ts';
+import {
+  isCharacterVoiceId,
+  type CharacterVoiceId,
+  type SpeechContextType,
+} from './characterVoices.ts';
+
 import {
   buildCharacterAudioKey,
   buildWordAudioKey,
@@ -8,20 +14,13 @@ import {
   resolveSyllableWavUrl,
 } from './customAudioStore.ts';
 
+export type { CharacterVoiceId, SpeechContextType } from './characterVoices.ts';
+
 type SpeechMode = 'syllable' | 'word' | 'prompt';
 
-export type SpeechContextType =
-  | 'explanation'
-  | 'instruction'
-  | 'feedback'
-  | 'hint'
-  | 'question'
-  | 'word'
-  | 'syllable'
-  | 'greeting';
-
 export interface CharacterSpeechRequest {
-  characterId?: TorajoCharacterId;
+  /** Personagem responsável pela fala. Obrigatório: sem ele, nada é falado. */
+  characterId: CharacterVoiceId;
   text: string;
   context?: SpeechContextType;
   voiceConfig?: {
@@ -39,21 +38,21 @@ export interface PlaySyllableOptions {
   wordContext?: string;
   wordId?: string;
   syllableIndex?: number;
-  characterId?: TorajoCharacterId;
+  characterId: CharacterVoiceId;
   audioUrl?: string;
   interrupt?: boolean;
 }
 
 export interface PlayWordOptions {
   wordId?: string;
-  characterId?: TorajoCharacterId;
+  characterId: CharacterVoiceId;
   audioUrl?: string;
   slow?: boolean;
   interrupt?: boolean;
 }
 
 export interface PlayPromptOptions {
-  characterId?: TorajoCharacterId;
+  characterId: CharacterVoiceId;
   context?: SpeechContextType;
   useCharacterGreetingClip?: boolean;
   interrupt?: boolean;
@@ -74,7 +73,8 @@ export interface ActiveSyllablePlayback {
   hasWav?: boolean;
 }
 
-const TTS_CACHE_NAME = 'torajo-ptbr-tts-v4';
+// v5: invalida áudios antigos em cache (PCM sem cabeçalho WAV / respostas inválidas).
+const TTS_CACHE_NAME = 'torajo-ptbr-tts-v5';
 const STRICT_WAV_STORAGE_KEY = 'torajo_strict_wav_syllables_v1';
 
 function loadStrictWavDefault(): boolean {
@@ -202,12 +202,29 @@ class AudioEngine {
     return next;
   }
 
-  private async playAudioSrc(src: string, slow: boolean, gen: number): Promise<void> {
+  private async playAudioSrc(
+    src: string,
+    slow: boolean,
+    gen: number,
+    mode: SpeechMode = 'prompt',
+  ): Promise<void> {
     if (typeof Audio === 'undefined' || gen !== this.queueGeneration) return;
     return new Promise((resolve, reject) => {
       const audio = new Audio(src);
       audio.volume = this.volume;
-      audio.playbackRate = slow ? Math.max(0.75, this.rate) : Math.min(1.06, this.rate + 0.1);
+      // Explicações, instruções, dicas, feedbacks e saudações tocam na
+      // velocidade natural da voz do personagem. A velocidade de pronúncia
+      // configurada vale só para palavras e sílabas; aplicar o alongamento
+      // às falas longas é o que deixava a explicação robótica.
+      audio.playbackRate =
+        mode === 'prompt'
+          ? 1
+          : slow
+            ? Math.max(0.75, this.rate)
+            : Math.min(1.06, this.rate + 0.1);
+      if ('preservesPitch' in audio) {
+        (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
+      }
       this.currentAudio = audio;
       const cleanup = () => {
         if (this.currentAudio === audio) {
@@ -241,10 +258,13 @@ class AudioEngine {
     context?: SpeechContextType,
     wordContext?: string,
     syllableIndex?: number,
-    characterId?: TorajoCharacterId,
+    characterId?: CharacterVoiceId,
   ): Promise<string> {
     const cleanText = text.trim();
-    const charKey = characterId ?? 'torajo';
+    if (!isCharacterVoiceId(characterId)) {
+      throw new Error('Personagem da fala não identificado');
+    }
+    const charKey = characterId;
     const ctxType = context ?? (mode === 'syllable' ? 'syllable' : mode === 'word' ? 'word' : 'greeting');
     const ctxKey = wordContext?.trim().toUpperCase() ?? '';
     const idxKey = typeof syllableIndex === 'number' ? String(syllableIndex) : '';
@@ -257,7 +277,7 @@ class AudioEngine {
     const memUrl = this.blobUrlCache.get(cacheKey);
     if (memUrl) return memUrl;
 
-    const syntheticCacheUrl = `/__tts_cache_v4__/${encodeURIComponent(cacheKey)}`;
+    const syntheticCacheUrl = `/__tts_cache_v5__/${encodeURIComponent(cacheKey)}`;
     if (typeof caches !== 'undefined') {
       try {
         const cache = await caches.open(TTS_CACHE_NAME);
@@ -301,7 +321,18 @@ class AudioEngine {
       throw new Error(`TTS HTTP ${resp.status}`);
     }
 
+    // Se o app estiver hospedado sem o servidor de voz, /api/tts pode
+    // devolver a página HTML do app com status 200. Isso nunca pode ser
+    // tratado (nem guardado em cache) como se fosse a voz do personagem.
+    const contentType = resp.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().startsWith('audio/')) {
+      throw new Error(`TTS devolveu conteúdo não-áudio (${contentType || 'sem tipo'})`);
+    }
+
     const blob = await resp.blob();
+    if (blob.size === 0) {
+      throw new Error('TTS devolveu áudio vazio');
+    }
     if (typeof caches !== 'undefined') {
       try {
         const cache = await caches.open(TTS_CACHE_NAME);
@@ -324,7 +355,7 @@ class AudioEngine {
     text: string;
     wordId?: string;
     syllableIndex?: number;
-    characterId?: TorajoCharacterId;
+    characterId?: CharacterVoiceId;
     useCharacterGreetingClip?: boolean;
     explicitAudioUrl?: string;
   }): Promise<string | null> {
@@ -361,7 +392,7 @@ class AudioEngine {
       wordContext?: string;
       wordId?: string;
       syllableIndex?: number;
-      characterId?: TorajoCharacterId;
+      characterId?: CharacterVoiceId;
       useCharacterGreetingClip?: boolean;
       audioUrl?: string;
     },
@@ -369,7 +400,18 @@ class AudioEngine {
   ): Promise<{ playedFromWav: boolean }> {
     if (gen !== this.queueGeneration) return { playedFromWav: false };
 
-    const resolvedCharacter: TorajoCharacterId = params.characterId ?? 'torajo';
+    if (!isCharacterVoiceId(params.characterId)) {
+      // Fallback seguro: sem personagem identificado, nenhuma voz genérica
+      // (e nenhuma voz de outro personagem) é usada no lugar.
+      this.emitStatus({
+        hasCustomCharacterVoices: false,
+        lastEngineUsed: 'voice-unavailable',
+        ptBrNotice:
+          'A fala não foi reproduzida porque o personagem responsável não foi identificado. Nenhuma voz genérica substituta foi usada.',
+      });
+      return { playedFromWav: false };
+    }
+    const resolvedCharacter: CharacterVoiceId = params.characterId;
 
     const customSrc = await this.resolveUploadedClipUrl({
       mode: params.mode,
@@ -383,7 +425,7 @@ class AudioEngine {
 
     if (customSrc && gen === this.queueGeneration) {
       try {
-        await this.playAudioSrc(customSrc, params.slow, gen);
+        await this.playAudioSrc(customSrc, params.slow, gen, params.mode);
         this.emitStatus({ lastEngineUsed: 'custom', ptBrNotice: null });
         return { playedFromWav: true };
       } catch {
@@ -412,7 +454,7 @@ class AudioEngine {
         resolvedCharacter,
       );
       if (gen !== this.queueGeneration) return { playedFromWav: false };
-      await this.playAudioSrc(ttsUrl, params.slow, gen);
+      await this.playAudioSrc(ttsUrl, params.slow, gen, params.mode);
       this.emitStatus({
         hasCustomCharacterVoices: true,
         lastEngineUsed: 'character-tts',
@@ -439,7 +481,7 @@ class AudioEngine {
    */
   public speakWithCharacterVoice(request: CharacterSpeechRequest): Promise<void> {
     const context = request.context ?? 'explanation';
-    const characterId = request.characterId ?? 'torajo';
+    const characterId = request.characterId;
     const cfg = request.voiceConfig ?? {};
 
     if (context === 'syllable') {
@@ -482,12 +524,7 @@ class AudioEngine {
     );
   }
 
-  public playSyllable(
-    syllable: string,
-    audioUrlOrOpts?: string | PlaySyllableOptions,
-  ): Promise<void> {
-    const opts: PlaySyllableOptions =
-      typeof audioUrlOrOpts === 'string' ? { audioUrl: audioUrlOrOpts } : audioUrlOrOpts ?? {};
+  public playSyllable(syllable: string, opts: PlaySyllableOptions): Promise<void> {
     return this.enqueue(
       async (gen) => {
         const hasWav = Boolean(
@@ -510,7 +547,7 @@ class AudioEngine {
             wordContext: opts.wordContext,
             wordId: opts.wordId,
             syllableIndex: opts.syllableIndex,
-            characterId: opts.characterId ?? 'torajo',
+            characterId: opts.characterId,
             audioUrl: opts.audioUrl,
           },
           gen,
@@ -523,15 +560,7 @@ class AudioEngine {
     );
   }
 
-  public playWord(
-    word: string,
-    audioUrlOrOpts?: string | PlayWordOptions,
-    slowFlag?: boolean,
-  ): Promise<void> {
-    const opts: PlayWordOptions =
-      typeof audioUrlOrOpts === 'string'
-        ? { audioUrl: audioUrlOrOpts, slow: slowFlag }
-        : audioUrlOrOpts ?? { slow: slowFlag };
+  public playWord(word: string, opts: PlayWordOptions): Promise<void> {
 
     return this.enqueue(
       async (gen) => {
@@ -540,9 +569,9 @@ class AudioEngine {
             text: word,
             mode: 'word',
             context: 'word',
-            slow: Boolean(opts.slow ?? slowFlag),
+            slow: Boolean(opts.slow),
             wordId: opts.wordId,
-            characterId: opts.characterId ?? 'torajo',
+            characterId: opts.characterId,
             audioUrl: opts.audioUrl,
           },
           gen,
@@ -559,14 +588,14 @@ class AudioEngine {
    */
   public playSyllablesThenWord(
     wordItem: Pick<WordItem, 'id' | 'word' | 'syllables' | 'audioUrl' | 'syllableAudioUrls'>,
-    characterId?: TorajoCharacterId,
+    characterId: CharacterVoiceId,
     interrupt = false,
   ): Promise<void> {
     const officialSyllables =
       wordItem.syllables && wordItem.syllables.length > 0
         ? wordItem.syllables
         : syllabifyPtBr(wordItem.word).syllables;
-    const resolvedChar = characterId ?? 'torajo';
+    const resolvedChar = characterId;
 
     return this.enqueue(async (gen) => {
       for (let i = 0; i < officialSyllables.length; i++) {
@@ -623,14 +652,14 @@ class AudioEngine {
     }, interrupt);
   }
 
-  public playPrompt(sentence: string, opts?: PlayPromptOptions): Promise<void> {
+  public playPrompt(sentence: string, opts: PlayPromptOptions): Promise<void> {
     return this.speakWithCharacterVoice({
-      characterId: opts?.characterId ?? 'torajo',
+      characterId: opts.characterId,
       text: sentence,
-      context: opts?.context ?? 'explanation',
+      context: opts.context ?? 'explanation',
       voiceConfig: {
-        useCharacterGreetingClip: opts?.useCharacterGreetingClip,
-        interrupt: opts?.interrupt,
+        useCharacterGreetingClip: opts.useCharacterGreetingClip,
+        interrupt: opts.interrupt,
       },
     });
   }

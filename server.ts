@@ -12,6 +12,10 @@ import {
   saveChildStateForUid,
 } from './src/db/queries.ts';
 import { synthesizePtBrWav, type TtsMode } from './src/lib/gemini-tts.ts';
+import {
+  isCharacterVoiceId,
+  isSpeechContext,
+} from './src/engine/characterVoices.ts';
 import type { AppState } from './src/types/pedagogy.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,24 +41,30 @@ async function startServer() {
         characterId?: unknown;
       };
       const text = typeof body?.text === 'string' ? body.text.trim() : '';
-      const mode: TtsMode =
-        body?.mode === 'syllable' || body?.mode === 'word' || body?.mode === 'prompt'
-          ? body.mode
-          : 'word';
-      const context =
-        typeof body?.context === 'string'
-          ? (body.context.trim() as Parameters<typeof synthesizePtBrWav>[0]['context'])
-          : undefined;
+      // Modo, contexto e personagem são validados no registro central.
+      // Nada cai silenciosamente num padrão genérico ou na voz de outro
+      // personagem: pedido inválido é recusado.
+      if (body?.mode !== 'syllable' && body?.mode !== 'word' && body?.mode !== 'prompt') {
+        res.status(400).json({ error: 'Invalid TTS mode' });
+        return;
+      }
+      const mode: TtsMode = body.mode;
+      if (body?.context !== undefined && !isSpeechContext(body.context)) {
+        res.status(400).json({ error: 'Invalid TTS context' });
+        return;
+      }
+      const context = isSpeechContext(body?.context) ? body.context : undefined;
       const wordContext =
         typeof body?.wordContext === 'string' ? body.wordContext.trim().slice(0, 60) : undefined;
       const syllableIndex =
         typeof body?.syllableIndex === 'number' && Number.isFinite(body.syllableIndex)
           ? body.syllableIndex
           : undefined;
-      const characterId =
-        typeof body?.characterId === 'string'
-          ? (body.characterId.trim() as Parameters<typeof synthesizePtBrWav>[0]['characterId'])
-          : undefined;
+      if (!isCharacterVoiceId(body?.characterId)) {
+        res.status(400).json({ error: 'Invalid or missing characterId' });
+        return;
+      }
+      const characterId = body.characterId;
 
       if (!text || text.length > 800) {
         res.status(400).json({ error: 'Invalid TTS text' });

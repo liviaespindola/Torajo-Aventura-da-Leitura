@@ -12,7 +12,10 @@ import {
   Trophy,
 } from 'lucide-react';
 import { SHOP_ITEMS, TORAJO_CAST } from '../data/assets.ts';
-import { PATTERN_MODULES, WORDS_CATALOG } from '../data/curriculum.ts';
+import {
+  WORDS_CATALOG,
+  getPatternHostCharacter,
+} from '../data/curriculum.ts';
 import { computeMissionProgress, MVP_PATTERNS } from '../engine/adaptiveEngine.ts';
 import { audioEngine } from '../engine/audioEngine.ts';
 import {
@@ -528,9 +531,7 @@ export const RewardsAlbum: React.FC<RewardsAlbumProps> = ({
               {unlockedList.map((entry) => {
                 const wordObj = WORDS_CATALOG.find((w) => w.id === entry.wordId);
                 if (!wordObj) return null;
-                const hostCharId =
-                  PATTERN_MODULES.find((m) => m.id === wordObj.targetPattern)?.hostCharacter ??
-                  'torajo';
+                const hostCharId = getPatternHostCharacter(wordObj.targetPattern);
                 return (
                   <div
                     key={wordObj.id}

@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Play, RotateCcw, Star, Trophy } from 'lucide-react';
 import { TORAJO_CAST } from '../data/assets.ts';
-import { CONTRASTIVE_PAIRS, PATTERN_MODULES } from '../data/curriculum.ts';
+import {
+  CONTRASTIVE_PAIRS,
+  PATTERN_MODULES,
+  getPatternHostCharacter,
+} from '../data/curriculum.ts';
 import { audioEngine } from '../engine/audioEngine.ts';
 import {
   listCustomAudioKeys,
@@ -36,8 +40,7 @@ export const AdventureMap: React.FC<AdventureMapProps> = ({
   }, []);
 
   const activePair = CONTRASTIVE_PAIRS[selectedPairIndex] ?? CONTRASTIVE_PAIRS[0];
-  const pairHostChar =
-    PATTERN_MODULES.find((m) => m.id === activePair.patternId)?.hostCharacter ?? 'torajo';
+  const pairHostChar = getPatternHostCharacter(activePair.patternId);
   const unlockedSet = new Set(appState.unlockedPatterns ?? ['NH']);
 
   const masteredCount = mvpModules.filter((m) => appState.mastery[m.id]?.mastered).length;

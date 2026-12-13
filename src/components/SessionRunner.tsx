@@ -418,6 +418,7 @@ export const SessionRunner: React.FC<SessionRunnerProps> = ({
       <CharacterCompanion
         worldId={worldId}
         characterId={worldId === 'universo-torajo' ? patternModule.hostCharacter : undefined}
+        voiceCharacterId={patternModule.hostCharacter}
         message={companionMsg}
         compact
         customAssets={customAssets}

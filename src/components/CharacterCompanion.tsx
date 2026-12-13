@@ -8,6 +8,10 @@ import {
   type TorajoCharacterMeta,
 } from '../data/assets.ts';
 import { audioEngine } from '../engine/audioEngine.ts';
+import {
+  resolveWorldGuideVoiceId,
+  type CharacterVoiceId,
+} from '../engine/characterVoices.ts';
 import type { TorajoCharacterId, WorldId } from '../types/pedagogy.ts';
 
 const ChibiPrincessAvatarSvg: React.FC = () => (
@@ -89,6 +93,12 @@ export const OfficialCharacterAvatar: React.FC<OfficialAvatarProps> = ({
 interface CharacterCompanionProps {
   worldId: WorldId;
   characterId?: TorajoCharacterId;
+  /**
+   * Personagem responsável pela fala exibida. Quando a mensagem é do guia
+   * da fase, a voz é a dele em qualquer botão; sem isso, fala o guia do
+   * mundo com a própria voz. Nunca uma voz genérica ou de outro personagem.
+   */
+  voiceCharacterId?: CharacterVoiceId;
   message: string;
   compact?: boolean;
   showAudioButton?: boolean;
@@ -98,6 +108,7 @@ interface CharacterCompanionProps {
 export const CharacterCompanion: React.FC<CharacterCompanionProps> = ({
   worldId,
   characterId,
+  voiceCharacterId,
   message,
   compact = false,
   showAudioButton = true,
@@ -105,17 +116,14 @@ export const CharacterCompanion: React.FC<CharacterCompanionProps> = ({
 }) => {
   const [worldImgFailed, setWorldImgFailed] = useState(false);
 
-  const resolvedCharId: TorajoCharacterId =
-    characterId ??
-    (worldId === 'mundo-princesas'
-      ? 'margo'
-      : worldId === 'mundo-capivaras'
-      ? 'linn'
-      : worldId === 'mundo-bichinhos'
-      ? 'zulmi'
-      : 'torajo');
+  const resolvedVoiceId: CharacterVoiceId =
+    voiceCharacterId ?? characterId ?? resolveWorldGuideVoiceId(worldId);
 
-  const castChar = characterId || worldId === 'universo-torajo' ? TORAJO_CAST[resolvedCharId] : undefined;
+  const castChar = characterId
+    ? TORAJO_CAST[characterId]
+    : worldId === 'universo-torajo'
+      ? TORAJO_CAST.torajo
+      : undefined;
   const worldAsset = CHARACTER_ASSETS[worldId];
 
   const displayName = castChar ? castChar.name : worldAsset.displayName;
@@ -175,7 +183,7 @@ export const CharacterCompanion: React.FC<CharacterCompanionProps> = ({
           type="button"
           onClick={() =>
             audioEngine.speakWithCharacterVoice({
-              characterId: resolvedCharId,
+              characterId: resolvedVoiceId,
               text: message,
               context: 'explanation',
               voiceConfig: { interrupt: true },

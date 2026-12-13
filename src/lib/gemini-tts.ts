@@ -2,19 +2,19 @@ import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import type { TorajoCharacterId } from '../types/pedagogy.ts';
+import {
+  CHARACTER_VOICE_PROFILES,
+  isCharacterVoiceId,
+  type CharacterVoiceId,
+  type CharacterVoiceProfile,
+  type SpeechContextType,
+} from '../engine/characterVoices.ts';
 import { resolveSyllablePhonetics } from './ptbrPhonetics.ts';
+import { ensureWavBuffer } from './wav.ts';
+
+export type { SpeechContextType } from '../engine/characterVoices.ts';
 
 export type TtsMode = 'syllable' | 'word' | 'prompt';
-export type SpeechContextType =
-  | 'explanation'
-  | 'instruction'
-  | 'feedback'
-  | 'hint'
-  | 'question'
-  | 'word'
-  | 'syllable'
-  | 'greeting';
 
 export interface TtsSynthesisRequest {
   text: string;
@@ -22,7 +22,8 @@ export interface TtsSynthesisRequest {
   context?: SpeechContextType;
   wordContext?: string;
   syllableIndex?: number;
-  characterId?: TorajoCharacterId;
+  /** Personagem responsável pela fala. Obrigatório e validado no registro central. */
+  characterId: CharacterVoiceId;
 }
 
 const ttsAi = new GoogleGenAI({
@@ -39,68 +40,12 @@ const DISK_CACHE_DIR = path.resolve(process.cwd(), '.tts-cache');
 const wavCache = new Map<string, Buffer>();
 const MAX_CACHE_ITEMS = 400;
 
-interface CharacterVoiceProfile {
-  voiceName: 'Puck' | 'Kore' | 'Zephyr' | 'Fenrir' | 'Charon';
-  personaStyle: string;
-}
-
-/**
- * Perfis vocais consistentes em Português do Brasil (pt-BR) para cada personagem,
- * mantendo identidade própria em explicações, instruções, dicas, feedbacks e palavras.
- */
-const CHARACTER_VOICE_PROFILES: Record<TorajoCharacterId, CharacterVoiceProfile> = {
-  torajo: {
-    voiceName: 'Puck',
-    personaStyle:
-      'Voz jovem masculina, divertida, expressiva, levemente travessa e acolhedora (sotaque 100% nativo do Brasil, pt-BR), guiando uma criança com entusiasmo natural',
-  },
-  zulmi: {
-    voiceName: 'Zephyr',
-    personaStyle:
-      'Voz feminina doce, expressiva, criativa e sorridente (pt-BR), paciente, calorosa e carinhosa',
-  },
-  pessy: {
-    voiceName: 'Kore',
-    personaStyle:
-      'Voz feminina curiosa, alegre, clara e divertida (pt-BR), com energia leve de descoberta e investigação',
-  },
-  morajo: {
-    voiceName: 'Fenrir',
-    personaStyle:
-      'Voz curiosa, esperta e amigável com personalidade de detetive atento (pt-BR), dicção clara, firme e encorajadora',
-  },
-  linn: {
-    voiceName: 'Zephyr',
-    personaStyle:
-      'Voz feminina suave, acolhedora, delicada e pausada (pt-BR), transmitindo calma e carinho para a criança, sem pressa',
-  },
-  azedo: {
-    voiceName: 'Charon',
-    personaStyle:
-      'Voz masculina firme, carismática, vibrante e bem-humorada (pt-BR), animando a criança com confiança e alegria',
-  },
-  margo: {
-    voiceName: 'Kore',
-    personaStyle:
-      'Voz feminina animada, expressiva, brincalhona e calorosa (pt-BR), celebrando cada conquista com entusiasmo infantil',
-  },
-  jay: {
-    voiceName: 'Charon',
-    personaStyle:
-      'Voz masculina confiante, amigável, clara e descontraída (pt-BR)',
-  },
-  abel: {
-    voiceName: 'Charon',
-    personaStyle:
-      'Voz calma, acolhedora e bem articulada de contador de histórias brasileiro (pt-BR)',
-  },
-};
-
-function getCharacterVoice(characterId?: TorajoCharacterId): CharacterVoiceProfile {
-  if (characterId && CHARACTER_VOICE_PROFILES[characterId]) {
-    return CHARACTER_VOICE_PROFILES[characterId];
+function getCharacterVoice(characterId: CharacterVoiceId): CharacterVoiceProfile {
+  if (!isCharacterVoiceId(characterId)) {
+    // Nunca substituir silenciosamente pela voz de outro personagem.
+    throw new Error(`Personagem sem voz personalizada registrada: ${String(characterId)}`);
   }
-  return CHARACTER_VOICE_PROFILES.torajo;
+  return CHARACTER_VOICE_PROFILES[characterId];
 }
 
 function getContextStyleDirection(context?: SpeechContextType): string {
@@ -165,7 +110,7 @@ function buildSpeechContent(req: TtsSynthesisRequest): {
         weakRRule +
         strictAudioOnlyRule +
         'Tom alegre, pausado e claro para criança de 7 anos.',
-      cacheKey: `v4:${req.characterId ?? 'torajo'}:syllable:${req.wordContext ?? ''}:${req.syllableIndex ?? ''}:${spokenText}`,
+      cacheKey: `v5:${req.characterId}:syllable:${req.wordContext ?? ''}:${req.syllableIndex ?? ''}:${spokenText}`,
     };
   }
 
@@ -181,7 +126,7 @@ function buildSpeechContent(req: TtsSynthesisRequest): {
         `${voiceProfile.personaStyle}. ` +
         `Leia apenas a palavra "${cleanWord}" com dicção natural, alegre, pausada e acolhedora para uma criança em alfabetização, sem soletrar nem explicar sinais. ` +
         nasalWordRule,
-      cacheKey: `v4:${req.characterId ?? 'torajo'}:word:::${cleanWord}`,
+      cacheKey: `v5:${req.characterId}:word:::${cleanWord}`,
     };
   }
 
@@ -193,7 +138,7 @@ function buildSpeechContent(req: TtsSynthesisRequest): {
       `${voiceProfile.personaStyle}. ` +
       contextDir +
       ' Mantenha o ritmo natural, humano e sem soar robótico.',
-    cacheKey: `v4:${req.characterId ?? 'torajo'}:prompt:${req.context ?? 'greeting'}::${cleanText}`,
+    cacheKey: `v5:${req.characterId}:prompt:${req.context ?? 'greeting'}::${cleanText}`,
   };
 }
 
@@ -245,14 +190,20 @@ async function callGeminiTtsModel(
     },
   });
 
-  const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+  const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+  const base64Audio = inlineData?.data;
   if (!base64Audio) {
     throw new Error(`Empty audio response from ${model}`);
   }
-  return Buffer.from(base64Audio, 'base64');
+  // O modelo devolve PCM cru; sem o cabeçalho WAV o navegador não
+  // decodifica direito e a fala sai distorcida/robótica.
+  return ensureWavBuffer(Buffer.from(base64Audio, 'base64'), inlineData?.mimeType);
 }
 
 export async function synthesizePtBrWav(input: TtsSynthesisRequest): Promise<Buffer> {
+  // Valida o personagem antes de qualquer síntese: sem voz registrada,
+  // a fala não é gerada com a voz de outro personagem nem com voz genérica.
+  getCharacterVoice(input.characterId);
   if (!process.env['GEMINI_API_KEY']) {
     throw new Error('GEMINI_API_KEY is not configured');
   }

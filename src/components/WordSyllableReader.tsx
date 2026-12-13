@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Volume2 } from 'lucide-react';
 import { audioEngine, type ActiveSyllablePlayback } from '../engine/audioEngine.ts';
+import type { CharacterVoiceId } from '../engine/characterVoices.ts';
 import { hasCustomSyllableWav } from '../engine/customAudioStore.ts';
 import { syllabifyPtBr } from '../lib/ptbrSyllabifier.ts';
-import type { TorajoCharacterId } from '../types/pedagogy.ts';
 
 interface WordSyllableReaderProps {
   word: string;
   wordId?: string;
   syllables?: string[];
-  characterId?: TorajoCharacterId;
+  characterId: CharacterVoiceId;
   customAudioKeys: Set<string>;
   syllableAudioUrls?: string[];
   wordAudioUrl?: string;
