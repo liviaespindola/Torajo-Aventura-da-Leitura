@@ -12,6 +12,7 @@ import {
   worldUnlocked,
 } from './components/ChildScreens.tsx';
 import { Etapa1Session } from './components/Etapa1Session.tsx';
+import { Mundo1Session } from './components/Mundo1Session.tsx';
 import { GravarSons } from './components/GravarSons.tsx';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { ParentDashboard } from './components/ParentDashboard.tsx';
@@ -59,6 +60,7 @@ export function App() {
   const [parentsTab, setParentsTab] = useState<ParentsTab>('gravar');
   const [selectedWorld, setSelectedWorld] = useState<WorldId>('universo-torajo');
   const [forcedPatternId, setForcedPatternId] = useState<SyllablePatternId | undefined>(undefined);
+  const [selectedStop, setSelectedStop] = useState(0);
   const [sessionRunKey, setSessionRunKey] = useState(0);
   const [needsAssessment, setNeedsAssessment] = useState(false);
   const [customAssets, setCustomAssets] = useState<Partial<Record<TorajoCharacterId, string>>>(() =>
@@ -99,6 +101,17 @@ export function App() {
           equippedAccessoryId: prev.equippedAccessoryId ?? cloud.equippedAccessoryId ?? null,
           trailProgress: { ...(cloud.trailProgress || {}), ...(prev.trailProgress || {}) },
           redesignMigrated: true,
+          lastMinigameOrder: prev.lastMinigameOrder ?? cloud.lastMinigameOrder ?? [],
+          minigameDemosSeen: Array.from(
+            new Set([...(prev.minigameDemosSeen || []), ...(cloud.minigameDemosSeen || [])]),
+          ),
+          recentSessionItems:
+            (prev.recentSessionItems?.length ?? 0) >= (cloud.recentSessionItems?.length ?? 0)
+              ? prev.recentSessionItems ?? []
+              : cloud.recentSessionItems ?? [],
+          errorItems: Array.from(
+            new Set([...(prev.errorItems || []), ...(cloud.errorItems || [])]),
+          ),
           ownedShopItems: Array.from(
             new Set([...(prev.ownedShopItems || []), ...(cloud.ownedShopItems || [])]),
           ),
@@ -142,8 +155,11 @@ export function App() {
     REDESIGN_WORLDS[0];
   const trailWorld = REDESIGN_WORLDS.find((w) => w.id === selectedWorld) ?? REDESIGN_WORLDS[0];
 
-  const startGame = (world: RedesignWorld) => {
+  const startGame = (world: RedesignWorld, stopIndex?: number) => {
     setSelectedWorld(world.id);
+    setSelectedStop(
+      stopIndex ?? Math.min(7, stopsCompleted(world, appState)),
+    );
     const pattern = world.stops[0]?.patternId;
     setForcedPatternId(pattern);
     setNeedsAssessment(
@@ -193,11 +209,24 @@ export function App() {
         ? getNextPatternToUnlock(prev.unlockedPatterns, summary.patternId)
         : null;
       // Próxima parada só com pelo menos 80% de acertos sem ajuda.
-      const world = REDESIGN_WORLDS.find((w) => w.stops[0]?.patternId === summary.patternId);
+      const world =
+        REDESIGN_WORLDS.find((w) => w.id === summary.worldId) ??
+        REDESIGN_WORLDS.find((w) => w.stops[0]?.patternId === summary.patternId);
       const trailProgress = { ...(prev.trailProgress || {}) };
       if (world && (summary.independentRatio ?? 0) >= 0.8) {
-        trailProgress[world.id] = Math.min(8, (trailProgress[world.id] ?? 0) + 1);
+        trailProgress[world.id] =
+          summary.stopIndex !== undefined
+            ? Math.max(trailProgress[world.id] ?? 0, Math.min(8, summary.stopIndex + 1))
+            : Math.min(8, (trailProgress[world.id] ?? 0) + 1);
       }
+      // Itens errados voltam; itens acertados saem da lista de erros.
+      const sessionItems = summary.sessionItemIds ?? [];
+      const errorItems = Array.from(
+        new Set([
+          ...(prev.errorItems || []).filter((id) => !sessionItems.includes(id)),
+          ...(summary.errorItemIds ?? []),
+        ]),
+      );
       return {
         ...prev,
         stars: prev.stars + summary.starsEarned,
@@ -208,6 +237,11 @@ export function App() {
           : prev.unlockedPatterns,
         activePatternId: nextUnlock ?? prev.activePatternId,
         trailProgress,
+        lastMinigameOrder: summary.minigameOrder ?? prev.lastMinigameOrder ?? [],
+        recentSessionItems: sessionItems.length
+          ? [...(prev.recentSessionItems || []), sessionItems].slice(-3)
+          : prev.recentSessionItems ?? [],
+        errorItems,
         sessions: [
           ...prev.sessions,
           { id: `sess-${Date.now()}`, ...summary, completedAt: new Date().toISOString() },
@@ -325,6 +359,31 @@ export function App() {
                 }));
                 setNeedsAssessment(false);
                 setSessionRunKey((k) => k + 1);
+              }}
+            />
+          ) : selectedWorld === 'universo-torajo' ? (
+            <Mundo1Session
+              key={sessionRunKey}
+              stopIndex={selectedStop}
+              customAssets={customAssets}
+              lastMinigameOrder={appState.lastMinigameOrder ?? []}
+              minigameDemosSeen={appState.minigameDemosSeen ?? []}
+              recentSessionItems={appState.recentSessionItems ?? []}
+              errorItems={appState.errorItems ?? []}
+              onRecordAttempt={handleRecordAttempt}
+              onSessionAchieved={handleSessionAchieved}
+              onDemoSeen={(game) =>
+                setAppState((prev) => ({
+                  ...prev,
+                  minigameDemosSeen: Array.from(
+                    new Set([...(prev.minigameDemosSeen || []), game]),
+                  ),
+                }))
+              }
+              onReplay={() => setSessionRunKey((k) => k + 1)}
+              onPauseExit={() => {
+                audioEngine.stop();
+                setScreen('trail');
               }}
             />
           ) : isEtapa1Pattern ? (

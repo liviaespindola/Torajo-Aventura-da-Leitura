@@ -50,6 +50,14 @@ export interface SessionSummaryPayload {
   coinsEarned: number;
   /** Fração de acertos sem ajuda (0–1); libera a próxima parada se ≥ 0,8. */
   independentRatio?: number;
+  /** Parada da trilha jogada (0–7), quando a sessão vem de um mundo. */
+  stopIndex?: number;
+  /** Ordem dos minijogos nesta sessão (para não repetir na próxima). */
+  minigameOrder?: string[];
+  /** Itens sorteados nesta sessão (evitar nas 3 próximas). */
+  sessionItemIds?: string[];
+  /** Itens errados nesta sessão (devem voltar). */
+  errorItemIds?: string[];
 }
 
 interface SessionRunnerProps {

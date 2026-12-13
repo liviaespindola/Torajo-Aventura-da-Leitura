@@ -187,6 +187,14 @@ export interface AppState {
   trailProgress?: Record<string, number>;
   /** Migração moedas/medalhas/missões → álbum já aplicada. */
   redesignMigrated?: boolean;
+  /** Última ordem dos minijogos (nunca repetir duas vezes seguidas). */
+  lastMinigameOrder?: string[];
+  /** Minijogos cuja mãozinha de demonstração já foi mostrada. */
+  minigameDemosSeen?: string[];
+  /** Itens usados nas últimas sessões (evitar repetir; máx. 3 sessões). */
+  recentSessionItems?: string[][];
+  /** Itens errados que devem voltar nas próximas sessões. */
+  errorItems?: string[];
   lastSavedAt: string;
 }
 

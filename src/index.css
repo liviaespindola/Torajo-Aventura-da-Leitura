@@ -98,6 +98,20 @@
   animation: gentleShake 0.38s ease-in-out both;
 }
 
+@keyframes handDemo {
+  0%,
+  100% {
+    transform: translate(-56px, 36px) rotate(-8deg);
+  }
+  50% {
+    transform: translate(40px, -28px) rotate(6deg) scale(0.92);
+  }
+}
+
+.animate-hand-demo {
+  animation: handDemo 1.4s ease-in-out 2 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -110,7 +124,8 @@
   .animate-float-slow,
   .animate-pop-coin,
   .animate-celebrate-pop,
-  .animate-gentle-shake {
+  .animate-gentle-shake,
+  .animate-hand-demo {
     animation: none !important;
   }
 }

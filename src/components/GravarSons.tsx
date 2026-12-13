@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Mic, Play, Square, Trash2 } from 'lucide-react';
 import { buildEtapa1RecordingList, type RecordingItem } from '../data/etapa1.ts';
+import { buildMundo1RecordingList } from '../data/mundo1.ts';
 import {
   deleteCustomAudio,
   getCustomAudioUrl,
@@ -16,7 +17,12 @@ export const GravarSons: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const items = buildEtapa1RecordingList();
+  // Mundo 1 primeiro; depois o restante da etapa 1 (M/L/V), sem duplicar chaves.
+  const items = Array.from(
+    new Map(
+      [...buildMundo1RecordingList(), ...buildEtapa1RecordingList()].map((i) => [i.key, i]),
+    ).values(),
+  );
   const missing = items.filter((i) => !keys.has(i.key));
 
   useEffect(() => {
@@ -60,7 +66,7 @@ export const GravarSons: React.FC = () => {
   return (
     <section className="rounded-3xl border-2 border-rose-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 className="flex items-center gap-2 text-xl font-black text-slate-900">
-        <Mic className="h-5 w-5 text-rose-600" /> Gravar sons (etapa 1)
+        <Mic className="h-5 w-5 text-rose-600" /> Gravar sons
       </h2>
       <p className="mt-1 text-sm font-medium text-slate-600">
         Grave com a voz da família, neste aparelho. Faltam <strong>{missing.length}</strong> de {items.length} sons.

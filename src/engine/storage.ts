@@ -32,6 +32,10 @@ export function getDefaultAppState(): AppState {
     equippedAccessoryId: null,
     trailProgress: {},
     redesignMigrated: true,
+    lastMinigameOrder: [],
+    minigameDemosSeen: [],
+    recentSessionItems: [],
+    errorItems: [],
     lastSavedAt: new Date().toISOString(),
   };
 }
@@ -92,6 +96,16 @@ export function loadAppState(): AppState {
           ? parsed.trailProgress
           : {},
       redesignMigrated: true,
+      lastMinigameOrder: Array.isArray(parsed.lastMinigameOrder)
+        ? parsed.lastMinigameOrder
+        : [],
+      minigameDemosSeen: Array.isArray(parsed.minigameDemosSeen)
+        ? parsed.minigameDemosSeen
+        : [],
+      recentSessionItems: Array.isArray(parsed.recentSessionItems)
+        ? parsed.recentSessionItems.slice(-3)
+        : [],
+      errorItems: Array.isArray(parsed.errorItems) ? parsed.errorItems : [],
     };
   } catch {
     return getDefaultAppState();

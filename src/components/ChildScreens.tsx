@@ -222,7 +222,7 @@ interface TrailProps {
   world: RedesignWorld;
   customAssets?: Partial<Record<TorajoCharacterId, string>>;
   onBack: () => void;
-  onPlayStop: (world: RedesignWorld) => void;
+  onPlayStop: (world: RedesignWorld, stopIndex: number) => void;
 }
 
 export const WorldTrail: React.FC<TrailProps> = ({ state, world, customAssets, onBack, onPlayStop }) => {
@@ -253,7 +253,7 @@ export const WorldTrail: React.FC<TrailProps> = ({ state, world, customAssets, o
               <button
                 type="button"
                 disabled={!unlocked || i > done}
-                onClick={() => onPlayStop(world)}
+                onClick={() => onPlayStop(world, i)}
                 aria-label={isDone ? `Parada ${i + 1} feita` : isNext ? `Jogar parada ${i + 1}` : `Parada ${i + 1} bloqueada`}
                 className={`flex h-[68px] w-[68px] items-center justify-center rounded-full border-b-8 text-3xl shadow-sm transition-transform duration-200 active:translate-y-1 motion-reduce:transition-none ${isDone ? 'border-amber-600 bg-amber-400 text-white' : isNext ? `${world.buttonClass} text-white ring-4 ring-white` : 'border-slate-300 bg-slate-200 text-slate-400'}`}
               >
