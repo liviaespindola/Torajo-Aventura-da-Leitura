@@ -411,22 +411,12 @@ const WORD_SYLLABLE_CONTEXT_MAP = buildWordMap({
     { syllable: 'NI', ipa: 'ˈni', phenomenon: 'Sílaba tônica /ni/' },
     { syllable: 'NO', ipa: 'nu', phenomenon: 'N simples sem H' },
   ],
-  MANA: [
-    {
-      syllable: 'MA',
-      ipa: 'ˈmɐ̃',
-      phenomenon: 'Vogal nasalizada antes de N',
-      requiresRecordedAudio: true,
-    },
+  MINA: [
+    { syllable: 'MI', ipa: 'ˈmi', phenomenon: 'Sílaba tônica /mi/' },
     { syllable: 'NA', ipa: 'nɐ', phenomenon: 'N simples sem H' },
   ],
-  MANHA: [
-    {
-      syllable: 'MA',
-      ipa: 'ˈmɐ̃',
-      phenomenon: 'Vogal nasalizada antes de NH',
-      requiresRecordedAudio: true,
-    },
+  MINHA: [
+    { syllable: 'MI', ipa: 'ˈmi', phenomenon: 'Sílaba tônica /mi/' },
     { syllable: 'NHA', ipa: 'ɲɐ', phenomenon: 'Dígrafo NH (/ɲ/)' },
   ],
   BOLA: [

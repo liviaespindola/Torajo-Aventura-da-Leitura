@@ -105,9 +105,9 @@ export const PATTERN_MODULES: PatternModule[] = [
     availableInMvp: false,
     hostCharacter: 'jay',
     exampleSyllables: ['RRA', 'RRE', 'RRI', 'RRO', 'RRU'],
-    phoneticExplanation: 'Dois Rs entre vogais fazem som forte, como em CA-RRO e CA-CHOR-RO.',
+    phoneticExplanation: 'Dois Rs entre vogais fazem som forte, como em CAR-RO e CA-CHOR-RO.',
     alternativeExplanation: 'Um R no meio da palavra é brando; dois Rs juntos ficam bem fortes.',
-    order: 7,
+    order: 8,
   },
   {
     id: 'SS',
@@ -118,7 +118,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['SSA', 'SSE', 'SSI', 'SSO', 'SSU'],
     phoneticExplanation: 'Dois Ss entre vogais mantêm o som de S, como em PAS-SA-RI-NHO.',
     alternativeExplanation: 'Um S entre vogais soa como Z; dois Ss guardam o som de S.',
-    order: 8,
+    order: 9,
   },
   {
     id: 'CR',
@@ -129,7 +129,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['CRA', 'CRE', 'CRI', 'CRO', 'CRU'],
     phoneticExplanation: 'C e R juntos antes da vogal, como em CRA-VO e CRI-AN-ÇA.',
     alternativeExplanation: '',
-    order: 9,
+    order: 10,
   },
   {
     id: 'DR',
@@ -140,7 +140,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['DRA', 'DRE', 'DRI', 'DRO', 'DRU'],
     phoneticExplanation: 'D e R juntos antes da vogal, como em PE-DRA e QUA-DRO.',
     alternativeExplanation: '',
-    order: 10,
+    order: 11,
   },
   {
     id: 'FR',
@@ -151,7 +151,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['FRA', 'FRE', 'FRI', 'FRO', 'FRU'],
     phoneticExplanation: 'F e R juntos antes da vogal, como em FRU-TA e FRES-CO.',
     alternativeExplanation: '',
-    order: 11,
+    order: 12,
   },
   {
     id: 'GR',
@@ -162,7 +162,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['GRA', 'GRE', 'GRI', 'GRO', 'GRU'],
     phoneticExplanation: 'G e R juntos antes da vogal, como em GRA-MA e A-LE-GRE.',
     alternativeExplanation: '',
-    order: 12,
+    order: 13,
   },
   {
     id: 'VR',
@@ -173,7 +173,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['VRA', 'VRE', 'VRI', 'VRO', 'VRU'],
     phoneticExplanation: 'V e R juntos antes da vogal, como em LI-VRO e PA-LA-VRA.',
     alternativeExplanation: '',
-    order: 13,
+    order: 14,
   },
   {
     id: 'BL',
@@ -184,7 +184,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['BLA', 'BLE', 'BLI', 'BLO', 'BLU'],
     phoneticExplanation: 'B e L juntos antes da vogal, como em BLU-SA e BI-BLI-O-TE-CA.',
     alternativeExplanation: '',
-    order: 14,
+    order: 15,
   },
   {
     id: 'CL',
@@ -195,7 +195,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['CLA', 'CLE', 'CLI', 'CLO', 'CLU'],
     phoneticExplanation: 'C e L juntos antes da vogal, como em CLA-RA e BI-CI-CLE-TA.',
     alternativeExplanation: '',
-    order: 15,
+    order: 16,
   },
   {
     id: 'FL',
@@ -206,7 +206,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['FLA', 'FLE', 'FLI', 'FLO', 'FLU'],
     phoneticExplanation: 'F e L juntos antes da vogal, como em FLOR e FLO-RES-TA.',
     alternativeExplanation: '',
-    order: 16,
+    order: 17,
   },
   {
     id: 'GL',
@@ -217,7 +217,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['GLA', 'GLE', 'GLI', 'GLO', 'GLU'],
     phoneticExplanation: 'G e L juntos antes da vogal, como em GLO-BO.',
     alternativeExplanation: '',
-    order: 17,
+    order: 18,
   },
   {
     id: 'PL',
@@ -228,7 +228,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['PLA', 'PLE', 'PLI', 'PLO', 'PLU'],
     phoneticExplanation: 'P e L juntos antes da vogal, como em PLAN-TA e PLU-MA.',
     alternativeExplanation: '',
-    order: 18,
+    order: 19,
   },
   {
     id: 'AR-UR',
@@ -239,7 +239,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AR', 'ER', 'IR', 'OR', 'UR'],
     phoneticExplanation: 'Vogal seguida de R no fim da sílaba, como em JAR-DIM, BAR-CO e FLOR.',
     alternativeExplanation: '',
-    order: 19,
+    order: 20,
   },
   {
     id: 'AL-UL',
@@ -250,7 +250,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AL', 'EL', 'IL', 'OL', 'UL'],
     phoneticExplanation: 'Vogal seguida de L no fim da sílaba, como em SOL, A-ZUL e PA-PEL.',
     alternativeExplanation: '',
-    order: 20,
+    order: 21,
   },
   {
     id: 'AN-UN',
@@ -261,7 +261,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AN', 'EN', 'IN', 'ON', 'UN'],
     phoneticExplanation: 'Vogal nasalizada com N no fim da sílaba, como em PLAN-TA e PON-TE.',
     alternativeExplanation: '',
-    order: 21,
+    order: 22,
   },
   {
     id: 'AM-UM',
@@ -272,7 +272,7 @@ export const PATTERN_MODULES: PatternModule[] = [
     exampleSyllables: ['AM', 'EM', 'IM', 'OM', 'UM'],
     phoneticExplanation: 'Vogal nasalizada com M no fim da sílaba, como em CAM-PO e NU-VEM.',
     alternativeExplanation: '',
-    order: 22,
+    order: 23,
   },
 ];
 
@@ -291,9 +291,9 @@ export const CONTRASTIVE_PAIRS: ContrastivePair[] = [
     patternId: 'NH',
     simpleSyllable: 'NA',
     complexSyllable: 'NHA',
-    simpleWord: 'MANA',
-    complexWord: 'MANHA',
-    tip: 'Quando o H vem depois do N, o som fica suave: NHA.',
+    simpleWord: 'MINA',
+    complexWord: 'MINHA',
+    tip: 'MINA tem NA. MINHA tem NHA, com o som suave do NH!',
   },
   {
     id: 'pair-lh-1',
