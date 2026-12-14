@@ -184,14 +184,76 @@ function normalizeAsciiForMatch(text: string): string {
     .toLowerCase();
 }
 
+
 /**
- * Importa vários arquivos WAV de uma vez, associando automaticamente pelo nome do arquivo:
+ * Extrai os áudios de um ZIP (pacote de sílabas) sem biblioteca externa,
+ * usando DecompressionStream nativo do navegador. Suporta entradas
+ * armazenadas (stored) e comprimidas com deflate, inclusive em pastas.
+ */
+async function extractZipAudioFiles(zipFile: File): Promise<File[]> {
+  const buffer = await zipFile.arrayBuffer();
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  // Localiza o End Of Central Directory (assinatura 0x06054b50)
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65536); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('ZIP inválido');
+  const total = view.getUint16(eocd + 10, true);
+  let offset = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder('utf-8');
+  const files: File[] = [];
+  for (let n = 0; n < total; n++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) break;
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLen = view.getUint16(offset + 28, true);
+    const extraLen = view.getUint16(offset + 30, true);
+    const commentLen = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const entryName = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+    offset += 46 + nameLen + extraLen + commentLen;
+    const baseName = entryName.split('/').pop() ?? '';
+    if (!baseName || entryName.endsWith('/')) continue;
+    const ext = baseName.split('.').pop()?.toLowerCase() ?? '';
+    if (!['wav', 'mp3', 'ogg', 'm4a', 'webm'].includes(ext)) continue;
+    const localNameLen = view.getUint16(localOffset + 26, true);
+    const localExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
+    let data: BlobPart;
+    if (method === 0) {
+      data = compressed.slice();
+    } else if (method === 8) {
+      const stream = new Blob([compressed.slice()])
+        .stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'));
+      data = await new Response(stream).arrayBuffer();
+    } else {
+      continue;
+    }
+    files.push(new File([data], baseName, { type: `audio/${ext === 'mp3' ? 'mpeg' : ext}` }));
+  }
+  return files;
+}
+
+/**
+ * Importa vários arquivos WAV de uma vez (ou um ZIP com os WAVs dentro), associando automaticamente pelo nome do arquivo:
  * - `coroa_1_ro.wav` ou `coroa-ro.wav` -> sílaba específica da palavra COROA
  * - `co.wav`, `ro.wav`, `a.wav`, `ão.wav`, `nho.wav` -> referência WAV da sílaba
  * - `coroa.wav`, `capivara.wav` -> palavra inteira (e monossílabas como `pao.wav` também como sílaba)
  */
 export async function importBatchWavFiles(files: FileList | File[]): Promise<BatchWavImportResult> {
-  const list = Array.from(files);
+  const selected = Array.from(files);
+  const list: File[] = [];
+  for (const file of selected) {
+    if (file.name.toLowerCase().endsWith('.zip')) {
+      list.push(...(await extractZipAudioFiles(file)));
+    } else {
+      list.push(file);
+    }
+  }
   const imported: Array<{ fileName: string; key: string; targetLabel: string }> = [];
   const skipped: string[] = [];
 

@@ -213,11 +213,11 @@ export const PronunciationReview: React.FC<PronunciationReviewProps> = ({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white hover:bg-emerald-600 active:translate-y-0.5 active:border-b-2 whitespace-nowrap">
               <FileAudio className="h-4 w-4" />
-              Importar WAVs em lote
+              Importar WAVs em lote (ou ZIP)
               <input
                 type="file"
                 multiple
-                accept="audio/wav,audio/*"
+                accept="audio/wav,audio/*,.zip,application/zip"
                 className="sr-only"
                 onChange={(e) => {
                   handleBatchWavUpload(e.target.files);
