@@ -1,5 +1,6 @@
 import { WORDS_CATALOG } from '../data/curriculum.ts';
 import { syllabifyPtBr } from '../lib/ptbrSyllabifier.ts';
+import { hasBundledSyllableWav, resolveBundledSyllableUrl } from './bundledSyllables.ts';
 
 const DB_NAME = 'torajo_custom_audio_v1';
 const STORE_NAME = 'audio_clips';
@@ -149,13 +150,16 @@ export function hasCustomSyllableWav(
       return true;
     }
   }
-  return keys.has(buildSyllableRefAudioKey(syllable));
+  if (keys.has(buildSyllableRefAudioKey(syllable))) return true;
+  // Pacote de sílabas embutido no app: tem WAV mesmo sem importação manual.
+  return hasBundledSyllableWav(syllable, wordId, syllableIndex);
 }
 
 /**
  * Resolve o áudio WAV da sílaba na ordem:
- * 1) Sílaba específica da palavra (wordId + syllableIndex)
- * 2) Referência WAV da sílaba (syllable-ref:<SÍLABA>)
+ * 1) Sílaba específica da palavra importada (wordId + syllableIndex)
+ * 2) Referência WAV da sílaba importada (syllable-ref:<SÍLABA>)
+ * 3) Pacote de sílabas embutido no app (contextual e depois genérica)
  */
 export async function resolveSyllableWavUrl(
   syllable: string,
@@ -168,7 +172,7 @@ export async function resolveSyllableWavUrl(
   }
   const refClip = await getCustomAudioUrl(buildSyllableRefAudioKey(syllable));
   if (refClip) return refClip;
-  return null;
+  return resolveBundledSyllableUrl(syllable, wordId, syllableIndex);
 }
 
 export interface BatchWavImportResult {
